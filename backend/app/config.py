@@ -53,6 +53,20 @@ class Settings(BaseSettings):
         description="Standard logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL).",
     )
 
+    # Database Persistence Configuration
+    database_url: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("DATABASE_URL", "POSTGRES_URL"),
+        description="PostgreSQL or SQLite database connection string for job persistence.",
+    )
+
+    # CORS Frontend Origins
+    frontend_origins: str = Field(
+        default="",
+        validation_alias=AliasChoices("FRONTEND_ORIGINS", "CORS_ORIGINS"),
+        description="Comma-separated allowed CORS origins for frontend client.",
+    )
+
     # Security & Execution Configuration
     enable_code_execution: bool = Field(
         default=False,
@@ -101,6 +115,13 @@ class Settings(BaseSettings):
                 "GEMINI_API_KEY is not configured. Please set GEMINI_API_KEY in your environment or .env file."
             )
         return self.gemini_api_key.get_secret_value()
+
+    def get_database_url(self) -> str | None:
+        """Return the raw database connection URL if configured."""
+        if not self.database_url:
+            return None
+        val = self.database_url.get_secret_value().strip()
+        return val if val else None
 
 
 @lru_cache(maxsize=1)

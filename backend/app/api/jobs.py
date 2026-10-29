@@ -2,9 +2,9 @@
 
 import asyncio
 from collections.abc import AsyncGenerator
-from datetime import datetime, timezone
 import logging
 import threading
+import time
 from typing import Any
 import uuid
 
@@ -13,97 +13,81 @@ from app.api.schemas import SolveJobStatusResponse, StageEvent
 from app.graph.nodes import GraphDependencies
 from app.graph.state import create_initial_state
 from app.graph.workflow import create_leetforge_workflow
-from app.leetcode.schemas import LeetCodeProblem
-from app.models.evaluation import EvaluationSummary
-from app.models.reflection import RepairAttempt
-from app.models.solution import SolutionGenerationResult
-from app.models.test_case import TestGenerationResult
+from app.models.job import JobRecord, _utc_now_iso
+from app.repositories.base import JobRepository
+from app.repositories.in_memory import InMemoryJobRepository
 
 logger = logging.getLogger(__name__)
 
 
-def _utc_now_iso() -> str:
-    """Return the current UTC timestamp formatted as ISO 8601 string."""
-    return datetime.now(timezone.utc).isoformat()
-
-
-class JobRecord:
-    """In-memory record tracking an asynchronous problem-solving job."""
-
-    def __init__(
-        self,
-        job_id: str,
-        problem_id: int,
-        max_repairs: int = 3,
-        max_events: int = 100,
-    ) -> None:
-        self.job_id: str = job_id
-        self.problem_id: int = problem_id
-        self.max_repairs: int = max_repairs
-        self.max_events: int = max_events
-        self.status: str = "pending"
-        self.current_stage: str = "pending"
-        self.created_at: str = _utc_now_iso()
-        self.updated_at: str = self.created_at
-
-        # State payloads
-        self.problem: LeetCodeProblem | None = None
-        self.solutions: SolutionGenerationResult | None = None
-        self.test_generation: TestGenerationResult | None = None
-        self.evaluation: EvaluationSummary | None = None
-        self.repair_attempts: int = 0
-        self.repair_status: str = "not_needed"
-        self.repair_history: list[RepairAttempt] = []
-        self.warnings: list[str] = []
-        self.error: str | None = None
-        self.error_category: str | None = None
-        self.failed_stage: str | None = None
-
-        # Event stream log
-        self.events: list[StageEvent] = []
-
-    def update_timestamp(self) -> None:
-        """Refresh the updated_at timestamp."""
-        self.updated_at = _utc_now_iso()
-
-    def to_status_response(self) -> SolveJobStatusResponse:
-        """Convert job state to API status response schema."""
-        return SolveJobStatusResponse(
-            job_id=self.job_id,
-            problem_id=self.problem_id,
-            status=self.status,
-            current_stage=self.current_stage,
-            created_at=self.created_at,
-            updated_at=self.updated_at,
-            problem=self.problem,
-            solutions=self.solutions,
-            test_generation=self.test_generation,
-            evaluation=self.evaluation,
-            repair_attempts=self.repair_attempts,
-            repair_status=self.repair_status,
-            repair_history=self.repair_history,
-            warnings=self.warnings,
-            error=self.error,
-            error_category=self.error_category,
-            failed_stage=self.failed_stage,
-        )
-
-
 class JobManager:
-    """Centralized in-memory job manager coordinating workflow execution and SSE broadcasting."""
+    """Centralized job manager coordinating workflow execution, persistence, and SSE broadcasting."""
 
     def __init__(
         self,
         max_concurrent_jobs: int = 2,
         max_job_history: int = 50,
         max_events_per_job: int = 100,
+        repository: JobRepository | None = None,
     ) -> None:
         self.max_concurrent_jobs: int = max_concurrent_jobs
         self.max_job_history: int = max_job_history
         self.max_events_per_job: int = max_events_per_job
+        self._repository: JobRepository = (
+            repository
+            if repository is not None
+            else InMemoryJobRepository(
+                max_history=max_job_history,
+                max_events=max_events_per_job,
+            )
+        )
         self._jobs: dict[str, JobRecord] = {}
         self._active_job_ids: set[str] = set()
+        self._threads: dict[str, threading.Thread] = {}
         self._lock = threading.Lock()
+
+    def initialize(self) -> int:
+        """Initialize repository and recover any unfinished jobs from prior server runs."""
+        recovered = self._repository.recover_interrupted_jobs()
+        if recovered > 0:
+            logger.warning(
+                "JobManager recovered %d interrupted jobs on startup. Marked as failed.",
+                recovered,
+            )
+        return recovered
+
+    def shutdown(self, timeout: float = 5.0) -> None:
+        """Gracefully wait for running worker threads to finish on application shutdown."""
+        with self._lock:
+            active_threads = list(self._threads.values())
+
+        if active_threads:
+            logger.info(
+                "Waiting up to %.1fs for %d active solve worker(s) to exit...",
+                timeout,
+                len(active_threads),
+            )
+            start_time = time.time()
+            for thread in active_threads:
+                remaining = max(0.1, timeout - (time.time() - start_time))
+                if thread.is_alive():
+                    thread.join(timeout=remaining)
+
+        # Mark any still-running jobs as interrupted in repository
+        with self._lock:
+            still_active = list(self._active_job_ids)
+            now = _utc_now_iso()
+            for jid in still_active:
+                rec = self._jobs.get(jid)
+                if rec and rec.status in ("pending", "running"):
+                    rec.status = "failed"
+                    rec.error = "Job execution was interrupted due to server shutdown or restart."
+                    rec.error_category = "SERVER_RESTARTED_INTERRUPTED"
+                    rec.failed_stage = rec.current_stage or "unknown"
+                    rec.updated_at = now
+                    self._repository.update_job(rec)
+
+        self._repository.close()
 
     @property
     def active_jobs_count(self) -> int:
@@ -163,20 +147,34 @@ class JobManager:
             self._jobs[job_id] = record
             self._active_job_ids.add(job_id)
 
+        # Persist newly created job in the repository
+        self._repository.create_job(record)
+
         # Dispatch background worker thread
         thread = threading.Thread(
             target=self._run_job_lifecycle,
             args=(job_id, deps),
-            daemon=True,
+            daemon=False,
             name=f"solve-job-{job_id[:8]}",
         )
+        with self._lock:
+            self._threads[job_id] = thread
         thread.start()
         return record
 
     async def get_job(self, job_id: str) -> JobRecord | None:
-        """Retrieve a job record by ID."""
+        """Retrieve a job record by ID from active memory or persistent repository."""
         with self._lock:
-            return self._jobs.get(job_id)
+            rec = self._jobs.get(job_id)
+            if rec is not None:
+                return rec
+
+        # Check repository if not present in memory
+        rec = self._repository.get_job(job_id)
+        if rec is not None:
+            with self._lock:
+                self._jobs[job_id] = rec
+        return rec
 
     def _emit_event(
         self,
@@ -201,6 +199,10 @@ class JobManager:
                 record.events = [record.events[0]] + record.events[-(record.max_events - 2) :]
             record.events.append(event)
             record.update_timestamp()
+
+        # Persist event and state
+        self._repository.append_event(record.job_id, event)
+        self._repository.update_job(record)
 
     async def subscribe_events(
         self,
@@ -236,6 +238,13 @@ class JobManager:
                         idx = total_events
                     is_terminal = record.status in ("completed", "failed", "unsupported", "inconclusive")
 
+                # If in-memory events are exhausted, also check persistent repository
+                if not events_to_yield:
+                    repo_events = self._repository.get_events(job_id, offset=idx)
+                    if repo_events:
+                        events_to_yield = repo_events
+                        idx += len(repo_events)
+
                 for evt in events_to_yield:
                     yield evt
 
@@ -260,6 +269,8 @@ class JobManager:
                 return
             record.status = "running"
             record.current_stage = "fetch_problem"
+
+        self._repository.update_job(record)
 
         self._emit_event(
             record,
@@ -474,7 +485,9 @@ class JobManager:
         finally:
             with self._lock:
                 self._active_job_ids.discard(job_id)
+                self._threads.pop(job_id, None)
                 record.update_timestamp()
+            self._repository.update_job(record)
 
 
 # Default singleton instance
@@ -486,12 +499,26 @@ def get_job_manager() -> JobManager:
     global _job_manager
     if _job_manager is None:
         from app.config import get_settings
+        from app.repositories.factory import create_job_repository
 
         settings = get_settings()
+        repo = create_job_repository(
+            database_url=settings.get_database_url(),
+            max_history=settings.max_jobs_history,
+            max_events=settings.max_event_history_per_job,
+        )
         _job_manager = JobManager(
             max_concurrent_jobs=settings.max_concurrent_jobs,
             max_job_history=settings.max_jobs_history,
             max_events_per_job=settings.max_event_history_per_job,
+            repository=repo,
         )
+        _job_manager.initialize()
     return _job_manager
 
+
+__all__ = [
+    "JobManager",
+    "JobRecord",
+    "get_job_manager",
+]
