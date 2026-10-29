@@ -18,29 +18,29 @@ export const Alert: React.FC<AlertProps> = ({
 }) => {
   const variantStyles = {
     info: {
-      container: 'bg-sky-950/40 border-sky-800/60 text-sky-200',
-      icon: <Info className="w-5 h-5 text-[#38BDF8] shrink-0 mt-0.5" />,
-      titleColor: 'text-[#38BDF8]',
+      container: 'bg-action/8 border-action/30 text-text',
+      icon: <Info className="w-4 h-4 text-action shrink-0 mt-0.5" />,
+      titleColor: 'text-action',
     },
     warning: {
-      container: 'bg-amber-950/40 border-amber-800/60 text-amber-200',
-      icon: <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />,
-      titleColor: 'text-amber-400',
+      container: 'bg-warning/8 border-warning/30 text-text',
+      icon: <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />,
+      titleColor: 'text-warning',
     },
     error: {
-      container: 'bg-rose-950/40 border-rose-800/60 text-rose-200',
-      icon: <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />,
-      titleColor: 'text-rose-400',
+      container: 'bg-failure/8 border-failure/30 text-text',
+      icon: <AlertCircle className="w-4 h-4 text-failure shrink-0 mt-0.5" />,
+      titleColor: 'text-failure',
     },
     success: {
-      container: 'bg-emerald-950/40 border-emerald-800/60 text-emerald-200',
-      icon: <CheckCircle className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />,
-      titleColor: 'text-emerald-400',
+      container: 'bg-success/8 border-success/30 text-text',
+      icon: <CheckCircle className="w-4 h-4 text-success shrink-0 mt-0.5" />,
+      titleColor: 'text-success',
     },
     security: {
-      container: 'bg-indigo-950/40 border-indigo-800/60 text-indigo-200',
-      icon: <ShieldAlert className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />,
-      titleColor: 'text-indigo-400',
+      container: 'bg-attention/8 border-attention/35 text-text',
+      icon: <ShieldAlert className="w-4 h-4 text-attention shrink-0 mt-0.5" />,
+      titleColor: 'text-attention',
     },
   }
 

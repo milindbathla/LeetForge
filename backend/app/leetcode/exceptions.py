@@ -32,9 +32,29 @@ class LeetCodeRateLimitError(LeetCodeAPIError):
 class LeetCodeTimeoutError(LeetCodeAPIError):
     """Raised when a request to LeetCode times out."""
 
+    def __init__(self, message: str = "Request to LeetCode timed out.", status_code: int = 504) -> None:
+        super().__init__(message, status_code=status_code)
+
+
+class LeetCodeNetworkError(LeetCodeAPIError):
+    """Raised when a low-level network failure or connection error occurs communicating with LeetCode."""
+
+    def __init__(self, message: str = "Network error connecting to LeetCode.", status_code: int = 502) -> None:
+        super().__init__(message, status_code=status_code)
+
+
+class LeetCodeServiceUnavailableError(LeetCodeAPIError):
+    """Raised when LeetCode is temporarily unavailable, down for maintenance, or encountering server errors."""
+
+    def __init__(self, message: str = "LeetCode service is temporarily unavailable.", status_code: int = 503) -> None:
+        super().__init__(message, status_code=status_code)
+
 
 class ProblemAccessRestrictedError(LeetCodeAPIError):
     """Raised when a problem is premium-only or access is forbidden."""
+
+    def __init__(self, message: str = "Problem is premium-only or access is restricted.", status_code: int = 403) -> None:
+        super().__init__(message, status_code=status_code)
 
 
 class ProblemParseError(LeetCodeError):

@@ -4,9 +4,13 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from app.leetcode.exceptions import (
+    LeetCodeNetworkError,
     LeetCodeRateLimitError,
+    LeetCodeServiceUnavailableError,
+    LeetCodeTimeoutError,
     ProblemAccessRestrictedError,
     ProblemNotFoundError,
+    ProblemParseError,
 )
 from app.leetcode.schemas import LeetCodeProblem
 from app.main import app
@@ -90,3 +94,51 @@ def test_get_problem_upstream_error_returns_502() -> None:
 
     assert response.status_code == 502
     assert "failed to retrieve" in response.json()["detail"].lower()
+
+
+def test_get_problem_timeout_returns_504() -> None:
+    """Verify that network timeout returns HTTP 504."""
+    with patch(
+        "app.api.v1.problems.get_problem",
+        side_effect=LeetCodeTimeoutError("Request to LeetCode timed out."),
+    ):
+        response = client.get("/api/v1/problems/1")
+
+    assert response.status_code == 504
+    assert "timed out" in response.json()["detail"].lower()
+
+
+def test_get_problem_network_error_returns_502() -> None:
+    """Verify that low-level network connection error returns HTTP 502."""
+    with patch(
+        "app.api.v1.problems.get_problem",
+        side_effect=LeetCodeNetworkError("Connection reset by peer"),
+    ):
+        response = client.get("/api/v1/problems/1")
+
+    assert response.status_code == 502
+    assert "network error" in response.json()["detail"].lower()
+
+
+def test_get_problem_service_unavailable_returns_503() -> None:
+    """Verify that upstream 503 or Cloudflare challenge returns HTTP 503."""
+    with patch(
+        "app.api.v1.problems.get_problem",
+        side_effect=LeetCodeServiceUnavailableError("LeetCode anti-bot challenge", status_code=503),
+    ):
+        response = client.get("/api/v1/problems/1")
+
+    assert response.status_code == 503
+    assert "unavailable" in response.json()["detail"].lower()
+
+
+def test_get_problem_parse_error_returns_502() -> None:
+    """Verify that malformed GraphQL responses return HTTP 502."""
+    with patch(
+        "app.api.v1.problems.get_problem",
+        side_effect=ProblemParseError("Invalid JSON structure"),
+    ):
+        response = client.get("/api/v1/problems/1")
+
+    assert response.status_code == 502
+    assert "failed to parse" in response.json()["detail"].lower()

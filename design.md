@@ -1,178 +1,318 @@
 # LeetForge — Frontend Design Specification
 
-**Status:** Draft v0.1 · **Focus:** Phase 8 frontend · **Reference 1:** [LeetCode Problemset](https://leetcode.com/problemset/)
+**Design direction:** The Algorithm Workbench  
+**Product:** LeetForge, an AI-powered LeetCode solver and observable code-evaluation workspace  
+**Status:** Design specification — proposed visual direction; implementation must be verified against the actual codebase
 
-> **Design direction:** Borrow useful interaction patterns from LeetCode's problem-discovery experience, but create a distinct **LeetForge** visual identity and make AI reasoning, C++ evaluation, and self-repair the primary differentiators. This is a living design document: additional reference sites and specific feature selections can be added without rewriting the core specification.
+> **Purpose:** This document is the source of truth for frontend design decisions, interface language, component visual behavior, and design review. It does not authorize changes to backend contracts, Gemini configuration, LangGraph logic, or execution safety controls.
 
-## 1. Product goal
+## 1. Product, users, and primary job
 
-Users should be able to **discover a problem**, **understand it**, **start an AI solve job**, and **inspect both the reasoning process and actual execution evidence** in a coherent desktop-first workspace.
+LeetForge helps learners, competitive programmers, and developers explore coding problems, generate brute-force and optimized solutions, watch the agent test and potentially repair its output, and inspect actual evidence of correctness.
 
-**Core journey:** Browse / enter problem ID → open problem detail → start solve → watch live agent stages → compare solutions → review tests and repairs.
+- **Primary job:** Move from an algorithm problem to a readable solution and trustworthy evaluation without hiding the process.
+- **Primary audience:** Students practicing data structures and algorithms and developers learning to compare approaches.
+- **Core user journey:** Find a problem → read it → start a solve job → observe execution → inspect solutions → inspect test results → review repairs if any.
+- **Credibility principle:** Never depict an inferred success as a verified success. Generated code, completed stages, test outcomes, errors, and skipped steps must reflect backend state.
 
-## 2. Reference study: LeetCode problemset
+The core interface is a workbench, **not a promotional SaaS landing page**. Put a meaningful problem and its working context ahead of generic marketing copy, fabricated activity indicators, or decorative statistics.
 
-Source: https://leetcode.com/problemset/
+## 2. Frontend design philosophy
 
-LeetCode's problems experience informs the following patterns. Its official documentation describes question search/filtering, question selection, descriptions and related tabs; its problemset listing is also organized around problem IDs, titles, difficulty and other problem metadata. **Exact current pixel layout has not been verified** because the live problemset page did not expose inspectable content in this research environment. Treat details below as interaction-pattern inspiration, not a pixel-perfect claim.
+### 2.1 Approach: distinctive, subject-led design
 
-| Reference pattern | LeetForge adaptation | Priority | Data dependency |
+Approach the work as a design lead at a studio whose clients expect recognizable visual identities. Every decision about color, typography, density, navigation, and interaction must emerge from LeetForge's algorithm-solving subject matter. Be willing to take one deliberate aesthetic risk where it reinforces the product's identity, rather than relying on generic premium-dashboard patterns.
+
+LeetForge's visual language comes from **algorithm traces, test harnesses, programming workspaces, evidence, iteration, and precision**. The interface should read as a capable engineering instrument rather than a generic AI chat product.
+
+### 2.2 Start with the most characteristic content
+
+The user's first meaningful view should reveal the work: a problem to solve, a working solution, or the current job's state. Do not default to a large metric, gradient hero, pseudo-real-time activity cards, or decorative slogans. Treat code and execution evidence as first-class visual content.
+
+### 2.3 Typography carries identity
+
+Typography should have a deliberate scale, rhythm, and hierarchy. One face is acceptable; if two are used, they must have clearly distinct jobs. Use typography as structure, not as a background decoration. Keep descriptive text at readable line lengths, typically below **80 characters**; allow code and structured diagnostics to scroll horizontally when necessary. Choose measured line height and tracking; do not use default extreme letter spacing.
+
+Avoid common generated-interface tells: a lone accented word in a heading, gratuitous italic emphasis, all-caps labels everywhere, and arbitrary eyebrow text above every section. Headings and UI copy should be natural sentence case.
+
+### 2.4 Every structural device conveys information
+
+Use dividers where work areas actually separate; outlines where controls or containers need boundaries; numbers only where there is a real sequence (for example, repair attempt #2). Do not create identical rounded cards for every content fragment, or use sequential labels on unrelated features.
+
+### 2.5 Motion is evidence, not decoration
+
+Favor user-triggered responses that make state changes understandable: a tab changes, an execution stage completes, an error expands, a repair attempt appears. A single thoughtfully orchestrated visual moment is better than repeated fade-up reveals. No unnecessary continuous pulsing, shimmer, glow, or bouncing. Respect `prefers-reduced-motion`.
+
+### 2.6 Design content as carefully as visuals
+
+UI writing must help the user act. Use plain verbs, precise and consistent labels, actionable failure messages, and empty states that explain the next step. Use real domain terms where they are meaningful—problem, solution, test results, repair attempt—but avoid implementation jargon where the user needs a task-oriented label. A button's wording and subsequent confirmation should correspond exactly.
+
+### 2.7 Actively avoid generic design patterns
+
+Before implementation, test the design against these overused defaults:
+
+1. Warm cream + editorial serif + terracotta accent without subject-matter justification.
+2. Near-black + acid green or vermilion as a universal tech look.
+3. Broadsheet-style, zero-radius hairline grids used irrespective of task.
+4. Repetitive SaaS cards with equal radii and soft gray shadows.
+5. Tracked ALL-CAPS micro-labels, decorative middle-dot metadata, tiny monospace captions, and arrow glyphs appended to every link.
+
+These treatments are not inherently forbidden. They are unacceptable when used by reflex rather than as a subject-specific choice.
+
+### 2.8 Two-pass process: plan, critique, build, critique
+
+**Pass 1 — Plan:** Establish a compact system of 4–6 named base colors, deliberate typography, layout concepts with ASCII wireframes, alignment decisions, and principles that distinguish LeetForge.
+
+**Review:** Ask which choices could be pasted unchanged into any unrelated AI dashboard. Revise those choices and document why.
+
+**Pass 2 — Build:** Apply the reviewed system consistently across shared components, route screens, and failure states. Manage CSS specificity deliberately: prefer semantic tokens and component classes; avoid conflicting element selectors or broad rules that accidentally override local styles.
+
+**Critique:** Inspect screenshots when possible. Evaluate alignment, typography, color hierarchy, responsiveness, keyboard interaction, and actual rendered states. Remove one gratuitous visual effect or decorative element before considering the pass complete.
+
+### 2.9 Quality floor
+
+- Responsive from mobile through typical laptop and large desktop viewports.
+- Keyboard-operable navigation and visible focus outlines.
+- Accessible foreground/background contrast, non-color status indicators, and legible code.
+- Reduced-motion compliance.
+- Clear skeleton, loading, empty, failed, and partial-result states.
+- No fabricated metrics, jobs, solutions, run times, or AI trace content.
+
+## 3. Approved visual identity: The Algorithm Workbench
+
+### 3.1 Concept
+
+Build an **algorithm engineering environment**: quiet, precise, and inspectable. The most memorable element is the **execution trace**—the visible relationship between generated candidates, compiler outcomes, tests, and repairs. Spend the visual boldness here and keep the remainder of the interface restrained.
+
+The aesthetic references the reliability of a technical instrument, the readability of a publication, and the functional density of an IDE. It must not directly imitate LeetCode, Linear, Vercel, or a ready-made dashboard template.
+
+### 3.2 Core palette
+
+| Semantic token | Name | Hex | Usage |
 |---|---|---|---|
-| Search / question picker | Prominent search by numeric problem ID; later title search | P0 for ID, P1 for title | Existing GET `/api/v1/problems/{id}` supports single ID; title search needs discovery API |
-| Problem table | Browsable index with #, title, difficulty, topics, status | P1 | **New backend list/filter API required**; don't fake a full catalog |
-| Difficulty indicators | Subtle Easy / Medium / Hard colored badges | P0 | Existing problem detail endpoint |
-| Filter controls | Difficulty, topic, solved state; URL-synced filtering | P1 | List API and local/remote progress storage |
-| Problem details | Description, examples, constraints, starter code | P0 | Existing problem detail endpoint |
-| Clear problem navigation | Back to browse, previous/next where list available | P1 | Problem catalog/list state |
-| Topic chips | Interactive topic badges that can seed filters | P1 | Topic metadata + list endpoint |
-| User lists / bookmarks | Save problems for later | P2 | Local storage MVP, account sync later |
-| Progress / solved states | Distinguish **LeetForge evaluated** from **LeetCode officially accepted** | P2 | Local history; do not infer LeetCode submissions |
+| `--color-canvas` | Ink | `#161B23` | Application canvas and editor-adjacent dark field |
+| `--color-surface` | Slate | `#222B37` | Primary work surfaces and toolbars |
+| `--color-divider` | Graphite | `#344253` | Functional panel separators and borders |
+| `--color-text` | Chalk | `#E4E9ED` | Primary readable text |
+| `--color-action` | Cobalt | `#82A8DB` | Primary user actions, focus, selected controls |
+| `--color-attention` | Copper | `#D2A47C` | Current execution focus and active trace moment |
 
-**Do not copy** LeetCode branding, exact layout, proprietary illustrations, or claim LeetCode authentication/submission integration. Use the reference for familiar UX only.
+Supporting tokens should be derived and centrally defined, not distributed as hardcoded one-offs. Suggested starting points (verify contrast in the real UI):
 
-## 3. Information architecture
+| Role | Suggested value | Behavior |
+|---|---|---|
+| Muted text | `#A9B7C7` | Secondary descriptions; still readable |
+| Subtle text | `#8F9EAF` | Tertiary content only |
+| Success | `#98C9AC` | Verified passed / completed only |
+| Failure | `#E8A6A6` | Genuine failed states only |
+| Warning | `#D2B279` | Recoverable warnings |
+| Disabled | `#758394` | Disabled and unavailable states, paired with label |
 
-### Navigation
-- **Header:** LeetForge logo, Problems, Workspace, optional History, theme toggle and lightweight settings.
-- **Problems (`/problems`):** Initial version centers on **problem-ID lookup** and a small labeled *demo/recent* list. A full searchable problemset only becomes available after a backend list endpoint is built.
-- **Problem Workspace (`/problems/:id`):** Main product view, split between the problem and agent-generated outputs.
-- **Solve Job (`/solves/:jobId`):** URL-stable progress + result page; reattach to status/SSE after refresh while an in-memory job still exists.
+Use status backgrounds as subtle tinting rather than huge blocks of saturated color. Test actual text and icon contrast for WCAG AA. Do not make Copper a generic second CTA color: its job is temporal attention in the execution trace.
 
-### Desktop wireframe
+### 3.3 Type system
+
+- **IBM Plex Sans:** Navigation, page titles, problem prose, labels, controls, explanatory messages.
+- **IBM Plex Mono:** Source code, test inputs/outputs, measurements, log excerpts, job identifiers.
+- **Fallbacks:** Use local/system fallback stacks so missing remote fonts do not block meaningful rendering. Prefer self-hosted or appropriately optimized fonts when implementing; do not commit unauthorized font assets.
+
+Suggested scale (adjust after visual inspection):
+
+| Role | Size / line-height | Weight |
+|---|---|---|
+| Page title | 28px / 36px | 600 |
+| Problem title | 24px / 32px | 600 |
+| Section heading | 17px / 24px | 600 |
+| Body | 15px / 24px | 400 |
+| Secondary UI | 13px / 20px | 400–500 |
+| Code | 13–14px / 21px | 400–500 |
+
+No arbitrary letter-spacing effects. Align informative text left; center only deliberate empty states or compact loading indicators. Do not justify problem descriptions.
+
+### 3.4 Layout: working tool, not stacked cards
+
+**Desktop:** A persistent, restrained application header above an asymmetric workspace. The left problem-reading pane is approximately 38–43%; the wider right execution-and-code pane is 57–62%, subject to viewport and minimum width. Boundaries are functional dividers, not nested cards.
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────┐
-│ ◇ LeetForge     Problems   Workspace   History                    ☾ Settings │
-├──────────────────────────────────────────────────────────────────────────────┤
-│ Problem ID [ 1                              ] [ Load Problem ]                │
-├──────────────────────────────┬───────────────────────────────────────────────┤
-│ #1 Two Sum      ● Easy       │ [Overview] [Baseline] [Optimized] [Repairs]    │
-│                              │                                               │
-│ DESCRIPTION                  │ AI SOLUTION WORKSPACE                         │
-│ Problem statement...         │ [ Solve with AI ]  Repairs: [ 0–3 ▾ ]         │
-│                              │                                               │
-│ EXAMPLES                     │ [Code viewer with C++ syntax highlighting]    │
-│  Input  ...                  │                                               │
-│  Output ...                  │ Complexity / explanation                      │
-│                              │                                               │
-│ CONSTRAINTS                  │ Execution evidence: 3/3 official examples     │
-├──────────────────────────────┴───────────────────────────────────────────────┤
-│ AGENT TIMELINE  Fetch ✓ → Generate ✓ → Tests ✓ → Execute ✓ → Reflect ○ → End │
-└──────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│ LeetForge             Search problems         Jobs       API status │
+├───────────────────────────┬──────────────────────────────────────────┤
+│ #1 Two Sum                │ Solutions | Execution | Tests | Repairs │
+│ Easy · Array · Hash table │──────────────────────────────────────────│
+│                           │                                          │
+│ Problem statement         │   C++ editor / candidate comparison      │
+│ Examples                  │                                          │
+│ Constraints               │──────────────────────────────────────────│
+│                           │   Execution trace / results              │
+│                           │   (depending on selected view)           │
+└───────────────────────────┴──────────────────────────────────────────┘
 ```
 
-**Responsive behavior:** Desktop uses resizable split panes; tablet shifts to a tabbed split view; mobile stacks problem, solution, evidence, and timeline into tabs/sections. Do not render two tiny code panels side by side on mobile.
+**Mobile:** One focused reading or workbench context at a time, with a clear way to switch. No tiny forced split panes. Code remains horizontally scrollable and copyable.
 
-## 4. Core frontend features
+```text
+┌────────────────────────┐
+│ LeetForge      Menu    │
+├────────────────────────┤
+│ Problem | Workbench    │
+├────────────────────────┤
+│ #1 Two Sum             │
+│ Problem, examples      │
+│ or selected tool view  │
+│                        │
+├────────────────────────┤
+│ Solve with AI          │
+└────────────────────────┘
+```
 
-### P0 — Required for first frontend release
-1. **Problem lookup by ID.** Field with validation; clear loading, 404, restricted, and upstream-error states.
-2. **Problem detail reader.** Title, difficulty, clean description, examples, constraints, C++ starter code, optional topic tags if present.
-3. **Start solve job.** Configurable repair count **0–3**, default 3. Explain that each solve invokes remote AI and local C++ compilation.
-4. **Live LangGraph timeline.** Display fetch, generate solutions, generate tests, evaluate, analyze failure, reflect/repair (repeating attempts), and finalize. Show pending / running / complete / failed with timestamps when available.
-5. **Solution comparison.** Baseline and optimized code viewers (tabbed by default, side-by-side on wide screens); algorithm explanations and claimed complexity labeled as AI-generated until verified.
-6. **Evaluation panel.** Compilation status, official examples passed/attempted, differential agreements/mismatches, runtime issues, timeouts, unsupported types, and truthful final verdict.
-7. **Reflection history.** Show each repair attempt, failure evidence, code revision, re-evaluation outcome, and rollback status. Clearly distinguish no repair needed from repair unavailable.
-8. **Robust states.** Loading skeletons, quota errors, job-capacity errors, execution disabled, no tests, expired/in-memory job, disconnected SSE, retry/reconnect.
-9. **Read-only C++ viewer.** Syntax highlighting, line numbers and copy button. Do **not** imply users can execute or submit arbitrary edited code.
+Suggested responsive principles: use breakpoints based on *content fit*, not device stereotypes; prevent dual vertical scroll traps; keep action controls reachable; maintain comfortable minimum widths for editor and diagnostics.
 
-### P1 — High-value enhancements after basic workflow works
-- Full problemset browser with server-backed pagination, text search, sorting, difficulty and topic filters.
-- Compare two C++ candidates in a synchronized side-by-side/diff view.
-- Code revision diff for repair attempts.
-- Filterable test-case result list, respecting official vs AI-generated expectation provenance.
-- Resizable/savable workspace panes and keyboard shortcuts.
-- Favorite/recent problems (local-only until backed by user accounts).
-- Accessibility polish: focus management, status announcements, reduced motion.
+### 3.5 Signature execution-trace language
 
-### P2 — Optional future capabilities
-- Saved collections/study plans and progress dashboard.
-- AI reasoning visualization with high-level **explanations and decision summaries**, not hidden chain-of-thought traces.
-- User accounts and durable history.
-- Official submission integration only after an explicitly authorized, supported API and product decision.
+The trace is a real sequence, so connected stage indicators and attempt numbering have meaning. Give it a clear axis and make genuine changes observable. Prefer an aligned compact list/rail of execution stages over separate colorful cards.
 
-## 5. API integration: use the actual Phase 7 contract
+- **Completed:** icon + “Completed” and muted success.
+- **Running:** a focused Copper/Cobalt treatment, restrained activity indicator, clear current stage.
+- **Failed:** icon + “Failed” and actionable error.
+- **Skipped:** explicit “Skipped” or “Not run”, visually subdued.
+- **Pending:** neutral “Pending”, not an implied success.
+- **Finalization:** finalization may complete while the overall job is **Failed**; never conflate these states.
 
-| User action | Method + route | Handling |
+Only render live state, durations, attempts, tests, or errors the backend actually provides. Avoid invented chain-of-thought or hidden reasoning displays.
+
+## 4. Information architecture and core routes
+
+The current application should be inspected before implementation. The following routes and areas reflect the known LeetForge design, but route availability and exact component names must be checked against the repository.
+
+| Route / view | Primary question answered | Most important content |
 |---|---|---|
-| Fetch problem | `GET /api/v1/problems/{problem_id}` | Load and render normalized problem details |
-| Start a solve | `POST /api/v1/solves` | Receive HTTP 202 + `job_id`; navigate to or open the job workspace |
-| Poll status/result | `GET /api/v1/solves/{job_id}` | Source of truth for terminal result and complete objects |
-| Follow progress | `GET /api/v1/solves/{job_id}/events` | SSE events; replay on reconnect as supported |
-| Check service | `GET /api/v1/health` | Lightweight status only; not a model-availability guarantee |
+| `/` | Which problem should I open? | Problem discovery and accessible number/title search |
+| `/problems/:problemId` | What is the problem, and what does the solver produce? | Problem prose and solution workspace |
+| `/jobs/:jobId` | What happened in a particular solve? | Durable job status within the current server process, run evidence, failure details |
+| Solutions | What approaches were generated? | Brute-force vs optimized C++ and explanations |
+| Execution / Workflow | What is running and what actually finished? | Stage timeline based on SSE and job status |
+| Evaluation / Tests | Does it pass? | Compile status and individual test outcomes |
+| Reflection / Repairs | How did the candidate change? | Attempts, failures, fixes and re-evaluations |
 
-**Implementation guidance:** Generate TypeScript API types from `/openapi.json` or validate against it; do not invent payload names. The backend currently uses **asynchronous jobs**, not a synchronous `/solve` endpoint. Cross-check the exact request field name (`max_repairs`) and response types in OpenAPI before building forms.
+Do not claim the homepage supports a full LeetCode catalogue, filtering, or persistent job history if the backend does not expose those capabilities. Do not fabricate content to make a design mock-up look populated.
 
-**Safety / deployment:** `ENABLE_CODE_EXECUTION` defaults to false. A disabled backend should show a clear explanation, not a broken Solve button. The current Windows subprocess runner is not sandboxed for public untrusted execution; UI must be for trusted local development only until isolation is implemented.
+## 5. Page-level specifications
 
-**SSE handling:** The browser's native `EventSource` supports GET subscriptions. Treat named events and `data` payloads according to actual backend output. Maintain job ID in the route; on refresh first fetch current status, then reconnect to event stream. Use stable event IDs if eventually supported; avoid double-appending replayed events. Poll at a restrained interval if SSE fails.
+### 5.1 Global chrome
 
-## 6. Visual design system (proposed — not a LeetCode copy)
+Keep the header small enough to reserve room for work. Display the brand, usable problem navigation/search, Jobs (if supported), and a quiet API connection indicator. Live connectivity should be derived from actual backend state. Responsive navigation must be keyboard-usable and have clear labels.
 
-- **Look:** Engineering workspace / coding IDE; minimal chrome, readable typography, information-dense but calm.
-- **Theme:** Dark-first, fully supported light theme.
-- **Palette:** Deep charcoal surfaces; restrained electric teal or indigo as LeetForge accent. Semantic green/amber/red for outcomes, never color as the only status cue.
-- **Typography:** Modern sans-serif for UI and readable monospace for code; generous line height in description and output panes.
-- **Components:** 10–12 px rounded panels, thin dividers, small chips, compact segmented tabs, clear action hierarchy, consistent skeletons and empty states.
-- **Motion:** Short transitions for panels and timeline progression; respect `prefers-reduced-motion`.
-- **Accessibility:** Keyboard navigation, visible focus, semantic headings, adequate contrast, screen-reader labels and live status messaging.
+### 5.2 Problem discovery
 
-## 7. Suggested frontend stack
+Lead with the functional task: **Find a problem to solve**. Give problem ID search a prominent but not oversized role. Surface only real or intentionally labeled quick-access examples. Empty states should invite valid input; loading states should not rearrange the entire page.
 
-- React + TypeScript + Vite.
-- React Router for `/problems`, `/problems/:id`, `/solves/:jobId`.
-- TanStack Query for GET caching/polling, optional for mutations.
-- Tailwind CSS + accessible component primitives (e.g., shadcn/ui where appropriate).
-- Monaco **read-only** editor or a lighter syntax-highlighted code viewer depending on bundle/performance.
-- Zod or generated OpenAPI types for boundary validation.
-- Vitest + React Testing Library for component tests; Playwright for browser-level smoke tests.
+### 5.3 Problem reading pane
 
-## 8. UX correctness rules
+Maintain hierarchy: number/title, difficulty, topic labels, description, examples, constraints, source link. Give example inputs and outputs consistent code/technical formatting; distinguish quoted content and structured examples from decorative panels. Keep prose legible and avoid excessive line lengths.
 
-1. **Never call a solution fully correct** because three samples passed. Say “Passed N/N official examples”; use the backend verdict verbatim.
-2. Distinguish **official example ground truth**, **AI-generated unverified test expectations**, and **differential agreement**.
-3. Never present diagnostic fixture code as Gemini output.
-4. Never expose API keys, raw local filesystem paths, or internal stack traces.
-5. A workflow marked `completed` may still contain a failed algorithmic evaluation.
-6. Preserve errors from Gemini 429/503 and show helpful retry guidance without claiming retries will succeed.
-7. Do not offer arbitrary C++ execution or a submission workflow unsupported by the backend.
+### 5.4 Solutions / Monaco workspace
 
-## 9. Implementation Sequence & Phase 8 Verification
+Keep code readable and editable/viewable as supported by current functionality. Preserve brute-force/optimized selection, explanations, complexity information, copying, and Monaco integrations already present. Prioritize code legibility, gutter contrast, meaningful syntax colors, and consistent toolbar actions. Avoid placing critical editor controls out of reach.
 
-**Status: COMPLETED (Phase 8)**
+### 5.5 Execution / LangGraph timeline
 
-1. **Frontend Architecture:**
-   - Scaffolded with Vite + React 19 + TypeScript + Tailwind CSS v4.
-   - Built with React Router v7, TanStack Query v5, Monaco Editor (`@monaco-editor/react`), Lucide React icons, and Recharts.
-2. **Design Tokens & Theme:**
-   - Dark-first developer IDE aesthetic (`#0B0F14` base background, `#111821` primary surface, `#17212B` secondary elevation, `#263341` subtle borders).
-   - Accents: Electric Sky `#38BDF8` primary, Emerald `#22C55E` success, Amber `#F59E0B` warning, Rose `#EF4444` error.
-   - Accessible typography and custom slim scrollbars.
-3. **API & SSE Architecture:**
-   - Type definitions in `frontend/src/api/types.ts` strictly mirroring FastAPI OpenAPI schema.
-   - Dedicated client (`frontend/src/api/client.ts`) with custom error classes mapping HTTP 403 (execution disabled), 429 (rate/concurrency limits), 404, and 500.
-   - Replay-safe SSE subscription hook (`frontend/src/hooks/useSolveEvents.ts`) utilizing composite deduplication keys (`${job_id}:${stage}:${event}:${timestamp}:${message}`).
-4. **Core Components:**
-   - `ProblemDiscovery`: ID input with numeric validation, quick launch problem chips (#1, #2, #20, #21, #53, #70), architecture callouts.
-   - `ProblemStatement`: Sanitized HTML renderer, difficulty badges, topic chips, structured examples, constraints, starter C++ template.
-   - `CodeViewer`: Read-only Monaco Editor with C++ syntax highlighting, line numbers, clipboard copy, and word-wrap toggle.
-   - `SolutionWorkspace`: Tabs for Optimized, Brute Force, and Side-by-Side comparison; model-claimed complexity tags with truthfulness caveats.
-   - `WorkflowTimeline`: Interactive LangGraph node progression with live status badges, reflection loop iterations, and streaming event logs. Accurately distinguishes genuinely completed stages from failed and skipped stages (completed only when verified output exists or stage_completed is received; failed with red badge and identified stage; downstream un-executed stages marked skipped). Displays sanitized error message and `GEMINI_QUOTA_EXCEEDED` badge without raw internals.
-   - `TestResultsDashboard`: Official test pass rates, differential agreement checks, compilation error diagnostics, and per-case outcome table.
-   - `ReflectionHistoryView`: Iteration selector, failure root-cause diagnosis, re-evaluation metrics, and code revision comparison (original vs repaired).
-5. **Testing & Verification:**
-   - Frontend tests: 14/14 Vitest tests passing (`src/test/api.test.ts`, `src/test/useSolveEvents.test.ts`, `src/test/components.test.tsx`).
-   - Production bundle: `npm run build` succeeds cleanly with 0 errors.
-   - Backend regression: 200/200 pytest tests passing cleanly.
+Show accurate stage states based on backend statuses, artifact presence, and SSE events. Reconnect/replay behavior must not cause past stages to be mislabeled. If `generate_solutions` fails, later `generate_tests`/evaluation/repair should show **Skipped** or **Not run**, not Completed. Expose a compact error summary and optionally expandable sanitized technical details.
 
-## 10. Reference Backlog & Deferred Enhancements
+### 5.6 Evaluation / test results
 
-| Feature | Scope | Status |
+Prioritize whether execution was possible and what passed. Display compilation errors, per-case expected/actual outputs where available, official versus generated tests where provenance exists, and candidates compared on equivalent evidence. Success must be grounded in real evaluated cases. Dense tables and collapsible detail are preferable to oversized statistic tiles.
+
+### 5.7 Reflection / repair history
+
+Show attempts chronologically with what failed, what changed, and what was re-evaluated, but only to the degree the backend exposes. Use sequential numbering here because attempts are genuinely ordered. Do not fabricate intermediate reasoning or represent an unexecuted fix as successful.
+
+### 5.8 Jobs and result permanence
+
+Explain that job IDs/status links can exist while the running in-memory backend process retains them; do not imply permanent database history unless added later. Clearly label not-found and expired/unavailable jobs.
+
+## 6. Reusable components and states
+
+Build semantic tokens and primitives for: navigation; primary/secondary/destructive buttons; field/search controls; tabs; status badges; panels and dividers; problem tags; Monaco toolbar; execution-stage rows; error banners; test-result rows; code/diff blocks; loaders; empty states.
+
+Each component must support relevant states: default, hover where meaningful, keyboard focus, active, loading, disabled, error, and reduced motion. Do not use arbitrary color variants that undermine the palette. Use icon + text for success/failure/skipped, not color alone.
+
+### Copy examples
+
+| Moment | Preferred copy | Avoid |
 |---|---|---|
-| Problem ID Lookup | Direct problem retrieval via GET `/api/v1/problems/{id}` | Implemented |
-| Split IDE Workspace | Problem description + C++ candidates + reasoning | Implemented |
-| LangGraph Timeline | Live stage updates via Server-Sent Events | Implemented |
-| Reflection Inspection | Root-cause analysis and code revisions | Implemented |
-| Full Problem Catalog | Searchable table with server pagination & filters | Deferred (requires backend catalog list endpoint) |
-| User Accounts & Cloud History | Persistent bookmarks and solve history across devices | Deferred (P2 roadmap) |
+| Primary action | `Solve with AI` | `Launch magic` |
+| Successful job | `Solve completed` | `Success!!!` |
+| Quota failure | `Gemini quota exceeded. Check your available quota and try again after it resets.` | Raw 429 exception dumps |
+| No test results | `No tests have run yet.` | `Nothing here` |
+| Unavailable job | `This job is no longer available. Start a new solve.` | `Unexpected error` |
+| Empty reflection | `No repair attempts were needed.` (only if true) | `AI thinking...` |
 
+## 7. Accessibility, responsive, and performance standards
+
+- Meet WCAG AA contrast where applicable; verify with actual computed styles.
+- Focus indicators should be visible on dark surfaces and not rely on color change alone.
+- Use proper headings, labels, semantic landmarks, status announcements, and accessible tab behavior.
+- Preserve keyboard usage for search, tabs, buttons, dialogs, and code-adjacent actions.
+- Respect `prefers-reduced-motion`; avoid animations that interfere with reading code or interpreting traces.
+- Keep problem prose at comfortable widths; allow horizontal code overflow rather than shrinking text.
+- Consider bundle/runtime costs for Monaco Editor and avoid adding heavyweight visual dependencies without evidence.
+- Test realistic narrow desktop, tablet, and mobile widths; avoid clipping, giant empty gaps, and multiple conflicting scroll containers.
+- Do not present a Lighthouse score without actually running the audit against a production build.
+
+## 8. Implementation boundaries
+
+The design work may change frontend markup, styling, accessibility, and visual component composition. It **must not** silently modify:
+
+- Gemini model settings, API keys, or `.env` files.
+- FastAPI routes, API response contracts, LangGraph routing, reflection logic, C++ execution semantics, or SSE event formats.
+- Error-state truthfulness, test provenance, or the distinction between completed/failed/skipped stages.
+- Repository git history or remote branches without explicit instruction.
+
+Where a design concept needs unsupported data (e.g., global rankings, public run analytics, permanent results), document the requirement rather than inventing a backend capability.
+
+## 9. Build process and acceptance criteria
+
+### Phase A — Repository audit and design pass
+
+1. Inspect current `frontend/` structure, `package.json`, routes, shared components, CSS/Tailwind configuration, Monaco setup, and API types.
+2. List existing features and representative states before changing any components.
+3. Propose token system, type usage, and the two layout concepts above.
+4. Critique every major aesthetic choice for generic-template similarity; record changes and why.
+
+### Phase B — Implement
+
+1. Centralize semantic tokens in the actual styling architecture.
+2. Redesign shared components first, then the homepage, problem pane, solutions editor, execution trace, evaluation and repair views.
+3. Keep readable, stable markup and predictable CSS specificity.
+4. Preserve all application behavior and the API/SSE contracts.
+
+### Phase C — Visual quality review
+
+Inspect the homepage, Two Sum workspace, solution tabs, loading, failed Gemini quota, skipped stages, successful evaluation, and repair histories. Check both desktop and mobile. Capture screenshots if browser tooling works; explicitly report any browser-tool failures.
+
+### Phase D — Verification
+
+From `frontend/` run:
+
+```powershell
+npm test
+npm run build
+```
+
+Also perform targeted interaction checks for navigation, Monaco editor, live SSE updates, and state-specific renders. Use offline mocked job states when testing quota errors; don't burn live Gemini requests just to take screenshots.
+
+**Definition of done:** The interface looks like one cohesive, distinct algorithm workbench; core tasks remain operable and accessible; successful and failed states are faithfully represented; no backend/API functionality is regressed; tests/build pass; mobile is usable; and remaining limitations are documented.
+
+## 10. Future design review checklist
+
+Before accepting a new component or visual feature, ask:
+
+- Does it reveal something important about the problem, candidate, test, or run?
+- Can a user tell what to do next without reading marketing copy?
+- Is the use of color semantic and consistent?
+- Is this outline, divider, label, or animation doing actual work?
+- Does the design look specifically like LeetForge, or could it be pasted into any SaaS app?
+- Does it remain clear in loading, empty, failed, skipped, and narrow-screen states?
+- Is every visible claim supported by the application state?
+
+If not, simplify or redesign before shipping.

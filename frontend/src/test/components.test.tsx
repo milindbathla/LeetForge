@@ -6,6 +6,8 @@ import { ProblemStatement } from '../components/problems/ProblemStatement'
 import { TestResultsDashboard } from '../components/execution/TestResultsDashboard'
 import { ReflectionHistoryView } from '../components/execution/ReflectionHistoryView'
 import { WorkflowTimeline } from '../components/workflow/WorkflowTimeline'
+import { Header } from '../components/layout/Header'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { LeetCodeProblem, EvaluationSummary, RepairAttempt } from '../api/types'
 
 // Mock Monaco Editor for test environment
@@ -221,4 +223,28 @@ describe('Frontend UI Components', () => {
     expect(screen.queryByText(/Traceback \(most recent call last\)/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/RESOURCE_EXHAUSTED/i)).not.toBeInTheDocument()
   })
+
+  it('renders official brand logo in Header linking to home', () => {
+    const testQueryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={testQueryClient}>
+        <BrowserRouter>
+          <Header />
+        </BrowserRouter>
+      </QueryClientProvider>
+    )
+
+    const logoImg = screen.getByAltText('LeetForge')
+    expect(logoImg).toBeInTheDocument()
+    expect(logoImg).toHaveAttribute('src', '/branding/leetforge-logo.png')
+
+    const homeLink = screen.getByLabelText('LeetForge Home')
+    expect(homeLink).toHaveAttribute('href', '/')
+    expect(screen.getByText('Algorithm Workbench')).toBeInTheDocument()
+  })
 })
+
+

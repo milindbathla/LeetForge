@@ -20,22 +20,22 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const sizeMap = {
-    sm: 'px-2.5 py-1.5 text-xs',
-    md: 'px-4 py-2 text-sm',
-    lg: 'px-5 py-2.5 text-base',
+    sm: 'px-2.5 py-1.5 text-xs min-h-[30px]',
+    md: 'px-3.5 py-1.5 text-xs sm:text-sm min-h-[36px]',
+    lg: 'px-4.5 py-2 text-sm sm:text-base min-h-[42px]',
   }
 
   const variantMap = {
     primary:
-      'bg-[#38BDF8] text-[#0B0F14] font-semibold hover:bg-[#0284C7] active:bg-[#0369A1] shadow-sm hover:shadow focus-visible:ring-2 focus-visible:ring-[#38BDF8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F14]',
+      'bg-action text-canvas font-semibold hover:bg-action-hover active:bg-action-active shadow-xs focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
     secondary:
-      'bg-[#17212B] text-[#E5E7EB] border border-[#263341] hover:bg-[#1f2b38] hover:border-[#38BDF8]/40 active:bg-[#111821]',
+      'bg-surface text-text border border-divider hover:bg-surface-hover hover:border-action/50 active:bg-surface-card focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
     outline:
-      'bg-transparent text-[#38BDF8] border border-[#38BDF8]/60 hover:bg-[#38BDF8]/10 active:bg-[#38BDF8]/20',
+      'bg-transparent text-action border border-divider hover:border-action hover:bg-action/10 active:bg-action/20 focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
     danger:
-      'bg-rose-600 text-white font-medium hover:bg-rose-700 active:bg-rose-800 focus-visible:ring-rose-500',
+      'bg-failure/12 text-failure border border-failure/35 hover:bg-failure/20 active:bg-failure/25 focus-visible:ring-2 focus-visible:ring-failure focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
     ghost:
-      'bg-transparent text-[#94A3B8] hover:text-[#E5E7EB] hover:bg-[#17212B]/60 active:bg-[#17212B]',
+      'bg-transparent text-muted hover:text-text hover:bg-surface active:bg-surface-card focus-visible:ring-2 focus-visible:ring-action',
   }
 
   const isDisabled = disabled || isLoading

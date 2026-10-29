@@ -11,7 +11,9 @@ from app.leetcode.client import LeetCodeClient, get_problem, get_problem_slug
 from app.leetcode.exceptions import (
     InvalidProblemIDError,
     LeetCodeAPIError,
+    LeetCodeNetworkError,
     LeetCodeRateLimitError,
+    LeetCodeServiceUnavailableError,
     LeetCodeTimeoutError,
     ProblemAccessRestrictedError,
     ProblemNotFoundError,
@@ -249,4 +251,146 @@ def test_module_level_helpers_delegate() -> None:
     with patch("app.leetcode.client._default_client.get_problem") as mock_prob:
         mock_prob.return_value = "mocked-problem"
         assert get_problem(10) == "mocked-problem"
-        mock_prob.assert_called_once_with(10)
+        mock_prob.assert_called_once_with(10, require_unrestricted=False)
+
+
+def test_resolve_slug_via_graphql_success() -> None:
+    """Verify that GraphQL problemsetQuestionList successfully resolves unknown problem IDs."""
+    graphql_list_response = {
+        "data": {
+            "problemsetQuestionList": {
+                "total": 1,
+                "questions": [
+                    {
+                        "frontendQuestionId": "380",
+                        "title": "Insert Delete GetRandom O(1)",
+                        "titleSlug": "insert-delete-getrandom-o1",
+                        "paidOnly": False,
+                    }
+                ],
+            }
+        }
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/graphql":
+            return httpx.Response(200, json=graphql_list_response)
+        return httpx.Response(404)
+
+    client = LeetCodeClient(transport=httpx.MockTransport(handler))
+    # Clear cache to force dynamic resolution
+    client._id_to_slug_cache.clear()
+
+    slug = client._resolve_slug_via_graphql(380)
+    assert slug == "insert-delete-getrandom-o1"
+    assert client._id_to_slug_cache[380] == "insert-delete-getrandom-o1"
+
+
+def test_resolve_slug_via_graphql_not_found_raises() -> None:
+    """Verify that empty GraphQL search raises ProblemNotFoundError."""
+    graphql_empty_response = {
+        "data": {
+            "problemsetQuestionList": {
+                "total": 0,
+                "questions": [],
+            }
+        }
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=graphql_empty_response)
+
+    client = LeetCodeClient(transport=httpx.MockTransport(handler))
+    client._id_to_slug_cache.clear()
+
+    with pytest.raises(ProblemNotFoundError) as exc_info:
+        client._resolve_slug_via_graphql(88888)
+
+    assert "does not exist" in str(exc_info.value)
+
+
+def test_get_problem_empty_graphql_response_raises_not_found() -> None:
+    """Verify that GraphQL returning question: null raises ProblemNotFoundError."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": {"question": None}})
+
+    client = LeetCodeClient(transport=httpx.MockTransport(handler))
+    client._id_to_slug_cache[999] = "nonexistent-slug"
+
+    with pytest.raises(ProblemNotFoundError) as exc_info:
+        client.get_problem(999)
+
+    assert "not found" in str(exc_info.value)
+
+
+def test_get_problem_malformed_json_raises_parse_error() -> None:
+    """Verify that non-JSON GraphQL responses raise ProblemParseError."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="Not a JSON payload {{{")
+
+    client = LeetCodeClient(transport=httpx.MockTransport(handler))
+    client._id_to_slug_cache[1] = "two-sum"
+
+    with pytest.raises(ProblemParseError):
+        client.get_problem(1)
+
+
+def test_get_problem_network_error_raises_network_error() -> None:
+    """Verify that network failures raise LeetCodeNetworkError."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("Connection refused by peer")
+
+    client = LeetCodeClient(transport=httpx.MockTransport(handler), max_retries=1)
+    client._id_to_slug_cache[1] = "two-sum"
+
+    with pytest.raises(LeetCodeNetworkError):
+        client.get_problem(1)
+
+
+def test_get_problem_cloudflare_challenge_raises_service_unavailable() -> None:
+    """Verify that Cloudflare 403 challenge is NOT treated as premium-only restriction."""
+    cloudflare_html = "<!DOCTYPE html><html><head><title>Just a moment...</title></head><body>cf-challenge</body></html>"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            403,
+            headers={"content-type": "text/html; charset=UTF-8", "cf-mitigated": "challenge"},
+            text=cloudflare_html,
+        )
+
+    client = LeetCodeClient(transport=httpx.MockTransport(handler), max_retries=1)
+    client._id_to_slug_cache[1] = "two-sum"
+
+    with pytest.raises(LeetCodeServiceUnavailableError) as exc_info:
+        client.get_problem(1)
+
+    assert exc_info.value.status_code == 403
+    assert "anti-bot" in str(exc_info.value).lower() or "cloudflare" in str(exc_info.value).lower()
+
+
+def test_get_problem_require_unrestricted_raises_on_paid_only() -> None:
+    """Verify that require_unrestricted=True raises ProblemAccessRestrictedError for premium problems."""
+    paid_only_data = {
+        "data": {
+            "question": {
+                "questionFrontendId": "253",
+                "title": "Meeting Rooms II",
+                "titleSlug": "meeting-rooms-ii",
+                "content": None,
+                "isPaidOnly": True,
+                "difficulty": "Medium",
+                "codeSnippets": None,
+            }
+        }
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=paid_only_data)
+
+    client = LeetCodeClient(transport=httpx.MockTransport(handler))
+    client._id_to_slug_cache[253] = "meeting-rooms-ii"
+
+    with pytest.raises(ProblemAccessRestrictedError) as exc_info:
+        client.get_problem(253, require_unrestricted=True)
+
+    assert "premium" in str(exc_info.value).lower()

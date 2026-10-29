@@ -19,18 +19,18 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   return (
     <div
-      className={`bg-[#111821] border border-[#263341] rounded-xl overflow-hidden shadow-sm transition-all duration-150 ${className}`}
+      className={`bg-surface border border-divider rounded-lg overflow-hidden transition-colors ${className}`}
     >
       {(title || headerAction) && (
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#263341] bg-[#17212B]/40">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-divider bg-surface-card">
           <div>
             {title && (
-              <h3 className="text-sm font-semibold text-[#E5E7EB] tracking-tight">
+              <h3 className="text-sm font-semibold text-text tracking-tight">
                 {title}
               </h3>
             )}
             {subtitle && (
-              <p className="text-xs text-[#94A3B8] mt-0.5">{subtitle}</p>
+              <p className="text-xs text-muted mt-0.5">{subtitle}</p>
             )}
           </div>
           {headerAction && <div>{headerAction}</div>}

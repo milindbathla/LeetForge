@@ -1,55 +1,138 @@
 @import "tailwindcss";
 
-@layer base {
-  :root {
-    --bg-base: #0b0f14;
-    --bg-surface: #111821;
-    --bg-secondary: #17212b;
-    --border-subtle: #263341;
-    --border-accent: #38bdf8;
-    --accent-primary: #38bdf8;
-    --accent-hover: #0284c7;
-    --status-success: #22c55e;
-    --status-warning: #f59e0b;
-    --status-error: #ef4444;
-    --text-primary: #e5e7eb;
-    --text-muted: #94a3b8;
+@theme {
+  --color-canvas: #161B23;
+  --color-surface: #222B37;
+  --color-surface-hover: #293444;
+  --color-surface-card: #1C2430;
+  --color-divider: #344253;
+  --color-text: #E4E9ED;
+  --color-action: #82A8DB;
+  --color-action-hover: #6C95CB;
+  --color-action-active: #5982B8;
+  --color-attention: #D2A47C;
+  --color-muted: #A9B7C7;
+  --color-subtle: #8F9EAF;
+  --color-success: #98C9AC;
+  --color-failure: #E8A6A6;
+  --color-warning: #D2B279;
+  --color-disabled: #758394;
+
+  --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+:root {
+  --color-canvas: #161B23;
+  --color-surface: #222B37;
+  --color-surface-hover: #293444;
+  --color-surface-card: #1C2430;
+  --color-divider: #344253;
+  --color-text: #E4E9ED;
+  --color-action: #82A8DB;
+  --color-action-hover: #6C95CB;
+  --color-action-active: #5982B8;
+  --color-attention: #D2A47C;
+  --color-muted: #A9B7C7;
+  --color-subtle: #8F9EAF;
+  --color-success: #98C9AC;
+  --color-failure: #E8A6A6;
+  --color-warning: #D2B279;
+  --color-disabled: #758394;
+
+  /* Backward compatible variables */
+  --bg-base: #161B23;
+  --bg-surface: #222B37;
+  --bg-secondary: #1C2430;
+  --border-subtle: #344253;
+  --border-accent: #82A8DB;
+  --accent-primary: #82A8DB;
+  --accent-hover: #6C95CB;
+  --status-success: #98C9AC;
+  --status-warning: #D2B279;
+  --status-error: #E8A6A6;
+  --text-primary: #E4E9ED;
+  --text-muted: #A9B7C7;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-text);
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* Custom scrollbars for code, editor, and panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-divider);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-action);
+}
+
+/* Focus styles for keyboard accessibility */
+:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+/* Step-Based Benchmark Problem Carousel */
+.benchmark-carousel-viewport {
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.benchmark-carousel-track {
+  display: flex;
+  will-change: transform;
+}
+
+/* Intentional reduced motion compliance:
+   Strips disorienting spatial movement and rapid loops, but preserves gentle opacity/color
+   transitions so user orientation and state change awareness are retained. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
   }
 
-  body {
-    background-color: var(--bg-base);
-    color: var(--text-primary);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    margin: 0;
-    padding: 0;
-    min-height: 100vh;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+  .benchmark-carousel-track {
+    transition: none !important;
   }
 
-  #root {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-  }
-
-  /* Custom scrollbars for code and panels */
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: #0b0f14;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: #263341;
-    border-radius: 3px;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background: #38bdf8;
+  /* Retain gentle opacity and color transitions for essential feedback */
+  [class*="transition-"],
+  button,
+  a,
+  input,
+  select {
+    transition-duration: 150ms !important;
+    transition-property: opacity, background-color, border-color !important;
   }
 }

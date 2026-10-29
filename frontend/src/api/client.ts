@@ -63,14 +63,27 @@ export async function apiClient<T>(
       // response was not JSON
     }
 
+    const hasSpecificMessage =
+      typeof errorDetail === 'string' && errorDetail.trim().length > 0
+
     if (response.status === 403) {
-      message =
-        'Local code execution is currently disabled on the backend (ENABLE_CODE_EXECUTION=false). Solve jobs cannot compile or run C++ until enabled.'
+      if (!endpoint.includes('/problems/')) {
+        message =
+          'Local code execution is currently disabled on the backend (ENABLE_CODE_EXECUTION=false). Solve jobs cannot compile or run C++ until enabled.'
+      } else if (!hasSpecificMessage) {
+        message = 'This problem is restricted or requires LeetCode Premium.'
+      }
     } else if (response.status === 429) {
-      message =
-        'Concurrency capacity reached or Gemini API rate limit encountered. Please wait a moment before starting another solve.'
+      if (!hasSpecificMessage) {
+        message =
+          'Concurrency capacity reached or Gemini API rate limit encountered. Please wait a moment before starting another solve.'
+      }
     } else if (response.status === 404) {
-      message = `Requested resource was not found (${endpoint}).`
+      if (!hasSpecificMessage) {
+        message = `Requested resource was not found (${endpoint}).`
+      }
+    } else if (response.status >= 500 && !hasSpecificMessage) {
+      message = `Upstream service error (HTTP ${response.status}). Please check your connection or retry later.`
     }
 
     throw new LeetForgeApiError(response.status, message, errorDetail)

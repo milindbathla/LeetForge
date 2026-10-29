@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import Editor from '@monaco-editor/react'
-import { Copy, Check, WrapText } from 'lucide-react'
+import { Copy, Check, WrapText, FileCode } from 'lucide-react'
 
 export interface CodeViewerProps {
   code: string
@@ -19,6 +19,53 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
 }) => {
   const [copied, setCopied] = useState(false)
   const [wordWrap, setWordWrap] = useState<'on' | 'off'>('on')
+  const editorRef = useRef<any>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  const handleEditorBeforeMount = (monaco: any) => {
+    monaco.editor.defineTheme('leetforge-workbench', {
+      base: 'vs-dark',
+      inherit: true,
+      rules: [
+        { token: 'comment', foreground: '758394', fontStyle: 'italic' },
+        { token: 'keyword', foreground: '82A8DB', fontStyle: 'bold' },
+        { token: 'type', foreground: 'D2A47C' },
+        { token: 'string', foreground: '98C9AC' },
+        { token: 'number', foreground: 'D2B279' },
+        { token: 'identifier', foreground: 'E4E9ED' },
+        { token: 'delimiter', foreground: 'A9B7C7' },
+      ],
+      colors: {
+        'editor.background': '#161B23',
+        'editor.foreground': '#E4E9ED',
+        'editorLineNumber.foreground': '#344253',
+        'editorLineNumber.activeForeground': '#82A8DB',
+        'editorGutter.background': '#161B23',
+        'editor.lineHighlightBackground': '#222B37',
+        'editorCursor.foreground': '#82A8DB',
+        'editor.selectionBackground': '#344253',
+        'editor.inactiveSelectionBackground': '#222B37',
+      },
+    })
+  }
+
+  const handleEditorOnMount = (editor: any) => {
+    editorRef.current = editor
+  }
+
+  // Trigger Monaco relayout when container dimensions change (e.g. collapsing problem pane)
+  useEffect(() => {
+    if (!containerRef.current || typeof ResizeObserver === 'undefined') return
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (editorRef.current) {
+        editorRef.current.layout()
+      }
+    })
+
+    resizeObserver.observe(containerRef.current)
+    return () => resizeObserver.disconnect()
+  }, [])
 
   const handleCopy = async () => {
     try {
@@ -35,31 +82,36 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
   }
 
   return (
-    <div className="flex flex-col border border-[#263341] rounded-lg overflow-hidden bg-[#0B0F14]">
-      {/* Code Viewer Toolbar */}
-      <div className="flex items-center justify-between px-3.5 py-2 bg-[#17212B]/80 border-b border-[#263341] text-xs">
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80 inline-block" />
-          <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block" />
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block" />
+    <div
+      ref={containerRef}
+      className="flex flex-col border border-divider rounded-lg overflow-hidden bg-canvas transition-all"
+    >
+      {/* Workbench Technical Toolbar */}
+      <div className="flex items-center justify-between px-3 py-1.5 bg-surface border-b border-divider text-xs gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <FileCode className="w-3.5 h-3.5 text-action shrink-0" />
           {title && (
-            <span className="ml-2 font-mono text-[#E5E7EB] font-medium tracking-tight">
+            <span
+              className="font-mono text-text text-xs font-medium truncate"
+              title={title}
+            >
               {title}
             </span>
           )}
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#111821] text-[#38BDF8] border border-[#263341]">
+          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-canvas text-action border border-divider shrink-0 leading-tight">
             C++17
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             onClick={toggleWordWrap}
             title={wordWrap === 'on' ? 'Disable word wrap' : 'Enable word wrap'}
-            className={`p-1.5 rounded transition-colors ${
+            aria-label={wordWrap === 'on' ? 'Disable word wrap' : 'Enable word wrap'}
+            className={`p-1.5 rounded transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-action cursor-pointer min-h-[28px] min-w-[28px] flex items-center justify-center ${
               wordWrap === 'on'
-                ? 'bg-[#263341] text-[#38BDF8]'
-                : 'text-[#94A3B8] hover:text-[#E5E7EB] hover:bg-[#263341]'
+                ? 'bg-canvas text-action border border-divider'
+                : 'text-subtle hover:text-text hover:bg-canvas'
             }`}
           >
             <WrapText className="w-3.5 h-3.5" />
@@ -67,16 +119,17 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
 
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#263341] hover:bg-[#38BDF8] hover:text-[#0B0F14] text-[#E5E7EB] transition-colors cursor-pointer text-[11px] font-medium"
+            aria-label="Copy code to clipboard"
+            className="flex items-center gap-1 px-2.5 py-1 rounded bg-canvas border border-divider hover:border-action text-text hover:text-action transition-colors cursor-pointer text-[11px] font-medium font-mono focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-action min-h-[28px]"
           >
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <Check className="w-3 h-3 text-success" />
                 <span>Copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5" />
+                <Copy className="w-3 h-3 text-subtle" />
                 <span>Copy</span>
               </>
             )}
@@ -85,17 +138,19 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
       </div>
 
       {/* Monaco Read-Only Editor */}
-      <div style={{ height }}>
+      <div style={{ height }} className="min-w-0 w-full">
         <Editor
           height="100%"
           language={language}
           value={code}
-          theme="vs-dark"
+          theme="leetforge-workbench"
+          beforeMount={handleEditorBeforeMount}
+          onMount={handleEditorOnMount}
           options={{
             readOnly,
             domReadOnly: readOnly,
             minimap: { enabled: false },
-            fontSize: 13,
+            fontSize: 12.5,
             lineNumbers: 'on',
             lineNumbersMinChars: 3,
             scrollBeyondLastLine: false,
@@ -104,10 +159,10 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
             tabSize: 4,
             renderLineHighlight: 'all',
             padding: { top: 8, bottom: 8 },
-            fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace",
+            fontFamily: "'IBM Plex Mono', 'Cascadia Code', 'Fira Code', Menlo, Monaco, Consolas, monospace",
           }}
           loading={
-            <div className="h-full flex items-center justify-center text-xs text-[#94A3B8] font-mono">
+            <div className="h-full flex items-center justify-center text-xs text-subtle font-mono">
               Loading C++ Editor...
             </div>
           }
@@ -116,3 +171,4 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
     </div>
   )
 }
+

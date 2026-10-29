@@ -14,7 +14,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({
   return (
     <div
       style={{ width, height }}
-      className={`animate-pulse bg-[#17212B] rounded ${className}`}
+      className={`animate-pulse bg-surface border border-divider/50 rounded ${className}`}
     />
   )
 }
