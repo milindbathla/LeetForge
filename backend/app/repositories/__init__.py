@@ -11,3 +11,4 @@ __all__ = [
     "SQLJobRepository",
     "create_job_repository",
 ]
+

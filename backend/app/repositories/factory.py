@@ -29,3 +29,4 @@ def create_job_repository(
 
     logger.info("Initializing InMemoryJobRepository for local development/testing.")
     return InMemoryJobRepository(max_history=max_history, max_events=max_events)
+
