@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "leetforge-backend"
 version = "0.1.0"
 description = "LeetForge backend foundation and LangChain integration"
-readme = "../README.md"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115.0",
