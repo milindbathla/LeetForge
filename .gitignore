@@ -57,3 +57,21 @@ Thumbs.db
 *.exe
 *.out
 *.app
+
+# Graphify generated outputs
+graphify-out/
+
+# Performance reports and generated screenshots
+performance-reports/
+screenshots/
+
+# Node.js / React / Vite
+node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+
+# Additional safe environment examples
+!.env.*.example
