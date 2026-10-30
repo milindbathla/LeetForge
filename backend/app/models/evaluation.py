@@ -20,6 +20,7 @@ class VerificationVerdict(str, Enum):
     TIMEOUT = "timeout"
     UNSUPPORTED = "unsupported"
     INCONCLUSIVE = "inconclusive"
+    NOT_PERFORMED = "not_performed"
 
 
 class TestCaseEvaluation(BaseModel):

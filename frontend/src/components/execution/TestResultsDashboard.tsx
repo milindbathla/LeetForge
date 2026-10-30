@@ -48,14 +48,24 @@ export const TestResultsDashboard: React.FC<TestResultsDashboardProps> = ({
     )
   }
 
+  const isExecutionDisabled = evaluation.overall_verdict === 'not_performed'
   const allOfficialPassed =
+    !isExecutionDisabled &&
     evaluation.official_cases_evaluated > 0 &&
     evaluation.official_cases_passed === evaluation.official_cases_evaluated
 
   return (
     <div className="space-y-4">
       {/* Top Banner with Strict Truth In Labeling Notice */}
-      {allOfficialPassed ? (
+      {isExecutionDisabled ? (
+        <Alert
+          variant="info"
+          title="Verification Not Performed — Code Execution Disabled"
+        >
+          {evaluation.confidence_assessment ||
+            'Local C++ code execution is disabled on the server (ENABLE_CODE_EXECUTION=false). AI solutions were generated using Gemini, but compilation and automated test case verification were skipped.'}
+        </Alert>
+      ) : allOfficialPassed ? (
         <Alert
           variant="success"
           title="Official Example Verification Passed"
@@ -86,9 +96,11 @@ export const TestResultsDashboard: React.FC<TestResultsDashboardProps> = ({
             Official Examples
           </span>
           <div className="text-lg font-bold font-mono text-text mt-1">
-            {evaluation.official_cases_passed} / {evaluation.official_cases_evaluated}
+            {isExecutionDisabled ? 'Skipped' : `${evaluation.official_cases_passed} / ${evaluation.official_cases_evaluated}`}
           </div>
-          <span className="text-[10px] text-subtle">Ground truth passed</span>
+          <span className="text-[10px] text-subtle">
+            {isExecutionDisabled ? 'Execution disabled' : 'Ground truth passed'}
+          </span>
         </div>
 
         <div className="p-3 bg-surface border border-divider rounded-lg">
@@ -97,11 +109,12 @@ export const TestResultsDashboard: React.FC<TestResultsDashboardProps> = ({
             Differential Checks
           </span>
           <div className="text-lg font-bold font-mono text-text mt-1">
-            {evaluation.differential_agreements}
+            {isExecutionDisabled ? 'Skipped' : evaluation.differential_agreements}
           </div>
           <span className="text-[10px] text-subtle">
-            {evaluation.differential_mismatches} mismatch
-            {evaluation.differential_mismatches !== 1 ? 'es' : ''}
+            {isExecutionDisabled
+              ? 'Not evaluated'
+              : `${evaluation.differential_mismatches} mismatch${evaluation.differential_mismatches !== 1 ? 'es' : ''}`}
           </span>
         </div>
 
@@ -111,10 +124,12 @@ export const TestResultsDashboard: React.FC<TestResultsDashboardProps> = ({
             Compilation
           </span>
           <div className="text-lg font-bold font-mono text-text mt-1">
-            {evaluation.compilation_errors === 0 ? 'Passed' : 'Failed'}
+            {isExecutionDisabled ? 'Skipped' : evaluation.compilation_errors === 0 ? 'Passed' : 'Failed'}
           </div>
           <span className="text-[10px] text-subtle">
-            {evaluation.compilation_errors} compiler error{evaluation.compilation_errors !== 1 ? 's' : ''}
+            {isExecutionDisabled
+              ? 'g++ not invoked'
+              : `${evaluation.compilation_errors} compiler error${evaluation.compilation_errors !== 1 ? 's' : ''}`}
           </span>
         </div>
 
@@ -124,10 +139,12 @@ export const TestResultsDashboard: React.FC<TestResultsDashboardProps> = ({
             Runtime / Timeouts
           </span>
           <div className="text-lg font-bold font-mono text-text mt-1">
-            {evaluation.runtime_errors + evaluation.timeouts}
+            {isExecutionDisabled ? '0' : evaluation.runtime_errors + evaluation.timeouts}
           </div>
           <span className="text-[10px] text-subtle">
-            {evaluation.runtime_errors} aborts, {evaluation.timeouts} timeouts
+            {isExecutionDisabled
+              ? '0 aborts, 0 timeouts'
+              : `${evaluation.runtime_errors} aborts, ${evaluation.timeouts} timeouts`}
           </span>
         </div>
       </div>

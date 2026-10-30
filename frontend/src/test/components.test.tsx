@@ -245,6 +245,34 @@ describe('Frontend UI Components', () => {
     expect(homeLink).toHaveAttribute('href', '/')
     expect(screen.getByText('Algorithm Workbench')).toBeInTheDocument()
   })
+
+  it('displays code execution disabled notice when overall_verdict is not_performed', () => {
+    const disabledEvaluation: EvaluationSummary = {
+      problem_id: 1,
+      total_test_cases: 3,
+      official_cases_evaluated: 0,
+      official_cases_passed: 0,
+      ai_cases_evaluated: 0,
+      differential_cases_compared: 0,
+      differential_agreements: 0,
+      differential_mismatches: 0,
+      compilation_errors: 0,
+      runtime_errors: 0,
+      timeouts: 0,
+      overall_verdict: 'not_performed',
+      confidence_assessment: 'Local C++ code execution is disabled on the server.',
+      baseline_report: null,
+      optimized_report: null,
+      case_evaluations: [],
+      notes: ['Code execution skipped.'],
+    }
+
+    render(<TestResultsDashboard evaluation={disabledEvaluation} />)
+
+    expect(screen.getByText(/Verification Not Performed — Code Execution Disabled/i)).toBeInTheDocument()
+    expect(screen.getByText(/Local C\+\+ code execution is disabled on the server\./i)).toBeInTheDocument()
+    expect(screen.getAllByText('Skipped').length).toBeGreaterThanOrEqual(3)
+  })
 })
 
 

@@ -255,3 +255,50 @@ def test_finalize_result_unsupported_contract() -> None:
 
     assert update["status"] == "unsupported"
     assert any("Stateful design class" in w for w in update["warnings"])
+
+
+def test_evaluate_candidates_execution_disabled(
+    sample_solutions: SolutionGenerationResult,
+    sample_test_generation: TestGenerationResult,
+) -> None:
+    """Verify evaluate_candidates returns NOT_PERFORMED verdict when enable_code_execution is False."""
+    from app.config import Settings
+
+    mock_eval = MagicMock()
+    deps = GraphDependencies(
+        evaluate_fn=mock_eval,
+        settings=Settings(enable_code_execution=False),
+    )
+    nodes = GraphNodes(deps)
+
+    state = create_initial_state(1)
+    state["solutions"] = sample_solutions
+    state["test_generation"] = sample_test_generation
+    update = nodes.evaluate_candidates(state)
+
+    # Evaluator must not be called
+    mock_eval.assert_not_called()
+
+    assert update["current_stage"] == "evaluate_candidates"
+    assert update["status"] == "running"
+    eval_summary = update["evaluation"]
+    assert eval_summary.overall_verdict == VerificationVerdict.NOT_PERFORMED
+    assert "disabled" in eval_summary.confidence_assessment.lower()
+    assert any("disabled" in w.lower() for w in update["warnings"])
+
+
+def test_finalize_result_not_performed() -> None:
+    """Verify finalize_result marks workflow completed with execution warning when verdict is NOT_PERFORMED."""
+    nodes = GraphNodes()
+    state = create_initial_state(1)
+    state["evaluation"] = EvaluationSummary(
+        problem_id=1,
+        overall_verdict=VerificationVerdict.NOT_PERFORMED,
+        confidence_assessment="Code execution disabled.",
+    )
+    update = nodes.finalize_result(state)
+
+    assert update["current_stage"] == "finalize_result"
+    assert update["status"] == "completed"
+    assert update["error"] is None
+    assert any("code execution is disabled" in w.lower() for w in update["warnings"])

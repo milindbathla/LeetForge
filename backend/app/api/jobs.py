@@ -13,6 +13,7 @@ from app.api.schemas import SolveJobStatusResponse, StageEvent
 from app.graph.nodes import GraphDependencies
 from app.graph.state import create_initial_state
 from app.graph.workflow import create_leetforge_workflow
+from app.models.evaluation import VerificationVerdict
 from app.models.job import JobRecord, _utc_now_iso
 from app.repositories.base import JobRepository
 from app.repositories.in_memory import InMemoryJobRepository
@@ -280,6 +281,10 @@ class JobManager:
         )
 
         try:
+            if deps is None:
+                from app.config import get_settings
+                deps = GraphDependencies(settings=get_settings())
+
             workflow = create_leetforge_workflow(deps=deps, max_repair_attempts=record.max_repairs)
             initial_state = create_initial_state(record.problem_id, max_repair_attempts=record.max_repairs)
 
@@ -385,15 +390,19 @@ class JobManager:
                         eval_summary = node_output.get("evaluation")
                         if eval_summary:
                             record.evaluation = eval_summary
+                            if eval_summary.overall_verdict == VerificationVerdict.NOT_PERFORMED:
+                                message = "Evaluation: Verification not performed (code execution disabled)."
+                            else:
+                                message = (
+                                    f"Evaluation: {eval_summary.overall_verdict.value} "
+                                    f"({eval_summary.official_cases_passed}/{eval_summary.official_cases_evaluated} official passed, "
+                                    f"{eval_summary.differential_agreements} differential agreements)."
+                                )
                             self._emit_event(
                                 record,
                                 stage=node_name,
                                 event_name="stage_completed",
-                                message=(
-                                    f"Evaluation: {eval_summary.overall_verdict.value} "
-                                    f"({eval_summary.official_cases_passed}/{eval_summary.official_cases_evaluated} official passed, "
-                                    f"{eval_summary.differential_agreements} differential agreements)."
-                                ),
+                                message=message,
                                 data={
                                     "verdict": eval_summary.overall_verdict.value,
                                     "official_passed": eval_summary.official_cases_passed,

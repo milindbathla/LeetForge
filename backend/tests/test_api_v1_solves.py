@@ -18,15 +18,18 @@ client = TestClient(app)
 
 
 def test_create_solve_job_disabled_by_default() -> None:
-    """Verify POST /api/v1/solves returns HTTP 403 when code execution is disabled (default)."""
+    """Verify POST /api/v1/solves returns HTTP 202 even when code execution is disabled (AI-only mode)."""
     settings = get_settings()
     with patch.object(settings, "enable_code_execution", False):
-        response = client.post("/api/v1/solves", json={"problem_id": 1, "max_repairs": 3})
+        with patch.object(JobManager, "_run_job_lifecycle", new_callable=MagicMock):
+            response = client.post("/api/v1/solves", json={"problem_id": 1, "max_repairs": 3})
 
-    assert response.status_code == 403
+    assert response.status_code == 202
     data = response.json()
-    assert "disabled by default" in data["detail"].lower()
-    assert "enable_code_execution" in data["detail"].lower()
+    validated = SolveJobCreateResponse.model_validate(data)
+    assert validated.problem_id == 1
+    assert validated.status == "pending"
+    assert len(validated.job_id) > 10
 
 
 def test_create_solve_job_explicit_enablement() -> None:

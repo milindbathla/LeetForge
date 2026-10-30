@@ -25,10 +25,15 @@ from app.models.test_case import HarnessContract, TestCase, TestGenerationResult
 
 
 @pytest.fixture(autouse=True)
-def require_local_compiler() -> None:
-    """Skip real compilation tests if no C++ compiler is available."""
+def require_local_compiler(monkeypatch) -> None:
+    """Skip real compilation tests if no C++ compiler is available and enable execution."""
     if not shutil.which("g++") and not shutil.which("clang++"):
         pytest.skip("No C++ compiler (g++ or clang++) found in local PATH.")
+    monkeypatch.setenv("ENABLE_CODE_EXECUTION", "true")
+    from app.config import get_settings
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 def test_deterministic_reflection_loop_heals_flawed_solution() -> None:

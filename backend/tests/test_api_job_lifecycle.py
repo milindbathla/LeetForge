@@ -108,7 +108,7 @@ def test_job_manager_lifecycle_completes_successfully() -> None:
         )
 
         record = await manager.create_job(problem_id=1, max_repairs=3, deps=deps)
-        assert record.status in ("pending", "running")
+        assert record.status in ("pending", "running", "completed")
 
         # Await background completion (should take < 1 second with mocks)
         for _ in range(50):
@@ -157,5 +157,40 @@ def test_job_manager_event_streaming_generator() -> None:
         assert len(collected_events) >= 5
         assert collected_events[-1].event in ("job_completed", "job_failed")
         assert collected_events[-1].stage == "finalize_result"
+
+    asyncio.run(_run())
+
+
+def test_job_manager_lifecycle_code_execution_disabled() -> None:
+    """Verify that when code execution is disabled, solutions are generated and evaluation verdict is not_performed."""
+    from app.config import Settings
+
+    async def _run():
+        manager = JobManager()
+        deps = GraphDependencies(
+            fetch_problem_fn=lambda pid, **kwargs: _mock_problem(pid),
+            generate_solutions_fn=_mock_solutions,
+            generate_tests_fn=_mock_tests,
+            # Even if evaluate_fn is provided, execution is disabled via settings
+            evaluate_fn=_mock_evaluation,
+            settings=Settings(enable_code_execution=False),
+        )
+
+        record = await manager.create_job(problem_id=1, max_repairs=3, deps=deps)
+        assert record.status in ("pending", "running", "completed")
+
+        for _ in range(50):
+            if record.status not in ("pending", "running"):
+                break
+            await asyncio.sleep(0.05)
+
+        assert record.status == "completed"
+        assert record.solutions is not None
+        assert record.solutions.brute_force.approach_name == "Brute Force"
+        assert record.solutions.optimized.approach_name == "Hash Map"
+        assert record.evaluation is not None
+        assert record.evaluation.overall_verdict == VerificationVerdict.NOT_PERFORMED
+        assert "disabled" in record.evaluation.confidence_assessment.lower()
+        assert any("disabled" in w.lower() for w in record.warnings)
 
     asyncio.run(_run())

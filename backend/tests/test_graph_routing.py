@@ -1,8 +1,14 @@
 """Unit tests for LangGraph conditional routing decisions (Test Group T)."""
 
-from app.graph.routing import route_after_fetch, route_after_solutions, route_after_tests
+from app.graph.routing import (
+    route_after_evaluation,
+    route_after_fetch,
+    route_after_solutions,
+    route_after_tests,
+)
 from app.graph.state import create_initial_state
 from app.leetcode.schemas import ProblemExample, LeetCodeProblem
+from app.models.evaluation import EvaluationSummary, VerificationVerdict
 from app.models.solution import AlgorithmSolution, SolutionGenerationResult
 from app.models.test_case import HarnessContract, TestCase, TestGenerationResult
 
@@ -148,3 +154,25 @@ def test_route_after_tests_unsupported_contract() -> None:
         ),
     )
     assert route_after_tests(state) == "finalize_result"
+
+
+def test_route_after_evaluation_not_performed() -> None:
+    """Verify route_after_evaluation routes directly to finalize_result when verdict is NOT_PERFORMED."""
+    state = create_initial_state(1)
+    state["evaluation"] = EvaluationSummary(
+        problem_id=1,
+        overall_verdict=VerificationVerdict.NOT_PERFORMED,
+        confidence_assessment="Code execution is disabled on the server.",
+    )
+    assert route_after_evaluation(state) == "finalize_result"
+
+
+def test_route_after_evaluation_proceeds_to_failure_analysis() -> None:
+    """Verify route_after_evaluation routes to analyze_failure when verdict indicates test failures."""
+    state = create_initial_state(1)
+    state["evaluation"] = EvaluationSummary(
+        problem_id=1,
+        overall_verdict=VerificationVerdict.OFFICIAL_EXAMPLE_FAILED,
+        confidence_assessment="Official test mismatch.",
+    )
+    assert route_after_evaluation(state) == "analyze_failure"

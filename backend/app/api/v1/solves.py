@@ -28,7 +28,6 @@ router = APIRouter(prefix="/solves", tags=["Solves"])
     responses={
         202: {"description": "Solve job accepted and started in background."},
         400: {"description": "Invalid input parameters or exceeds repair budget."},
-        403: {"description": "Execution is disabled by default for security."},
         429: {"description": "Server concurrency limit exceeded."},
     },
 )
@@ -39,32 +38,22 @@ async def create_solve_job(
 ) -> SolveJobCreateResponse:
     """Create a new problem solving job and execute the LangGraph workflow in the background.
 
-    Enforces execution security gates, repair budget bounds, and concurrency limits.
+    Enforces repair budget bounds and concurrency limits.
+    When ENABLE_CODE_EXECUTION=false, AI solution generation proceeds and execution/evaluation is skipped.
     Returns the unique `job_id` and initial `pending` status immediately upon acceptance.
     """
-    # 1. Execution Security Gate
-    if not settings.enable_code_execution:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                "Code execution is disabled by default for security. "
-                "Set ENABLE_CODE_EXECUTION=true in backend environment or .env file to enable. "
-                "Public deployment is strictly prohibited without containerized sandboxing."
-            ),
-        )
-
-    # 2. Input Validation
+    # 1. Input Validation
     if request.problem_id <= 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="problem_id must be a positive integer.")
 
-    # 3. Server-Authoritative Repair Budget
+    # 2. Server-Authoritative Repair Budget
     if request.max_repairs > settings.max_repair_budget:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Requested max_repairs ({request.max_repairs}) exceeds server maximum repair budget ({settings.max_repair_budget}).",
         )
 
-    # 4. Concurrency-Bounded Job Dispatch
+    # 3. Concurrency-Bounded Job Dispatch
     try:
         job = await job_manager.create_job(
             problem_id=request.problem_id,

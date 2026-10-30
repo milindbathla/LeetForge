@@ -84,8 +84,14 @@ def route_after_evaluation(state: LeetForgeState) -> str:
         return "finalize_result"
 
     evaluation = state["evaluation"]
-    if evaluation.overall_verdict == VerificationVerdict.UNSUPPORTED:
-        logger.info("Routing after evaluate_candidates: Unsupported verdict -> finalize_result")
+    if evaluation.overall_verdict in (
+        VerificationVerdict.UNSUPPORTED,
+        VerificationVerdict.NOT_PERFORMED,
+    ):
+        logger.info(
+            "Routing after evaluate_candidates: Verdict is %s -> finalize_result",
+            evaluation.overall_verdict.value,
+        )
         return "finalize_result"
 
     logger.info("Routing after evaluate_candidates: Evaluation complete -> analyze_failure")

@@ -98,6 +98,7 @@ export type VerificationVerdict =
   | 'timeout'
   | 'unsupported'
   | 'inconclusive'
+  | 'not_performed'
 
 export type ExecutionStatus = 'success' | 'compilation_error' | 'runtime_error' | 'timeout'
 
@@ -205,6 +206,7 @@ export type JobStatus =
   | 'failed'
   | 'unsupported'
   | 'inconclusive'
+  | 'not_performed'
 
 export type RepairStatus =
   | 'not_needed'

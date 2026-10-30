@@ -13,10 +13,15 @@ from app.models.test_case import ComparisonStrategy, HarnessContract, TestCase, 
 
 
 @pytest.fixture(autouse=True)
-def require_local_gpp() -> None:
-    """Skip real compilation tests if g++ is not available locally."""
+def require_local_gpp(monkeypatch) -> None:
+    """Skip real compilation tests if g++ is not available locally and enable execution."""
     if not shutil.which("g++"):
         pytest.skip("g++ not available in local PATH.")
+    monkeypatch.setenv("ENABLE_CODE_EXECUTION", "true")
+    from app.config import get_settings
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture
