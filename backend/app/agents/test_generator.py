@@ -148,6 +148,20 @@ def generate_test_cases(
     official_count = len(all_cases)
     requested_cases = target_ai_cases if target_ai_cases is not None else count
 
+    # Fast path for generation-only mode: preserve official examples and
+    # the harness contract without constructing a Gemini client or using API quota.
+    if requested_cases <= 0:
+        notes.append("AI test synthesis skipped; generated code has not been executed.")
+        return TestGenerationResult(
+            problem_id=problem.problem_id,
+            test_cases=all_cases,
+            total_cases=len(all_cases),
+            official_count=official_count,
+            ai_generated_count=0,
+            harness_contract=infer_harness_contract(problem),
+            notes=notes,
+        )
+
     # 2. Synthesize additional boundary, edge, and adversarial cases using LangChain
     # Separate application-level parameters so they never reach the LLM constructor
     app_params = {"target_ai_cases", "count", "problem", "max_attempts"}
