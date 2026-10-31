@@ -13,6 +13,7 @@ import type { LeetCodeProblem, EvaluationSummary, RepairAttempt } from '../api/t
 // Mock Monaco Editor for test environment
 vi.mock('@monaco-editor/react', () => ({
   default: ({ value }: { value: string }) => <div data-testid="mock-monaco-editor">{value}</div>,
+  loader: { config: vi.fn() },
 }))
 
 describe('Frontend UI Components', () => {

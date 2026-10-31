@@ -30,6 +30,7 @@ vi.mock('@monaco-editor/react', () => ({
       {value}
     </div>
   ),
+  loader: { config: vi.fn() },
 }))
 
 // Mock API modules

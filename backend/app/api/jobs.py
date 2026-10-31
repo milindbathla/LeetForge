@@ -288,8 +288,17 @@ class JobManager:
             workflow = create_leetforge_workflow(deps=deps, max_repair_attempts=record.max_repairs)
             initial_state = create_initial_state(record.problem_id, max_repair_attempts=record.max_repairs)
 
+            stage_started_at = time.perf_counter()
             for update in workflow.stream(initial_state, stream_mode="updates"):
                 for node_name, node_output in update.items():
+                    elapsed_ms = (time.perf_counter() - stage_started_at) * 1000
+                    logger.info(
+                        "LeetForge workflow stage=%s duration_ms=%.1f job_id=%s",
+                        node_name,
+                        elapsed_ms,
+                        job_id,
+                    )
+                    stage_started_at = time.perf_counter()
                     record.current_stage = node_name
 
                     if node_name == "fetch_problem":

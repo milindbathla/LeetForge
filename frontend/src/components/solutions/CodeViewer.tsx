@@ -1,6 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react'
-import Editor from '@monaco-editor/react'
+import Editor, { loader } from '@monaco-editor/react'
+import * as monaco from 'monaco-editor'
 import { Copy, Check, WrapText, FileCode } from 'lucide-react'
+
+// Configure monaco-editor from local bundle instead of CDN
+if (typeof loader?.config === 'function') {
+  loader.config({ monaco })
+}
 
 export interface CodeViewerProps {
   code: string

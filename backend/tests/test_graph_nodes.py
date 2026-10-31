@@ -302,3 +302,45 @@ def test_finalize_result_not_performed() -> None:
     assert update["status"] == "completed"
     assert update["error"] is None
     assert any("code execution is disabled" in w.lower() for w in update["warnings"])
+
+
+def test_generate_tests_zero_ai_cases_when_execution_disabled(
+    sample_problem: LeetCodeProblem,
+    sample_test_generation: TestGenerationResult,
+) -> None:
+    """The generation-only path requests no extra AI test cases."""
+    from app.config import Settings
+
+    mock_gen_tests = MagicMock(return_value=sample_test_generation)
+    settings = Settings(enable_code_execution=False, _env_file=None)
+    nodes = GraphNodes(GraphDependencies(
+        generate_tests_fn=mock_gen_tests, settings=settings,
+    ))
+    state = create_initial_state(1)
+    state["problem"] = sample_problem
+
+    update = nodes.generate_tests(state)
+
+    assert update["status"] == "running"
+    assert update["test_generation"] is sample_test_generation
+    mock_gen_tests.assert_called_once_with(sample_problem, count=0, settings=settings)
+
+
+def test_generate_tests_keeps_ai_cases_when_execution_enabled(
+    sample_problem: LeetCodeProblem,
+    sample_test_generation: TestGenerationResult,
+) -> None:
+    """Execution-enabled jobs retain the full test synthesis path."""
+    from app.config import Settings
+
+    mock_gen_tests = MagicMock(return_value=sample_test_generation)
+    settings = Settings(enable_code_execution=True, _env_file=None)
+    nodes = GraphNodes(GraphDependencies(
+        generate_tests_fn=mock_gen_tests, settings=settings,
+    ))
+    state = create_initial_state(1)
+    state["problem"] = sample_problem
+
+    nodes.generate_tests(state)
+
+    mock_gen_tests.assert_called_once_with(sample_problem, count=8, settings=settings)

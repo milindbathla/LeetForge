@@ -9,6 +9,7 @@ import { ProblemStatement } from '../components/problems/ProblemStatement'
 import { SolutionWorkspace } from '../components/solutions/SolutionWorkspace'
 import { WorkflowTimeline } from '../components/workflow/WorkflowTimeline'
 import { TestResultsDashboard } from '../components/execution/TestResultsDashboard'
+import { EvaluationBadge } from '../components/execution/EvaluationBadge'
 import { ReflectionHistoryView } from '../components/execution/ReflectionHistoryView'
 import { Button } from '../components/ui/Button'
 import { Alert } from '../components/ui/Alert'
@@ -421,11 +422,7 @@ export const ProblemPage: React.FC = () => {
               >
                 <CheckCircle className="w-3.5 h-3.5" />
                 <span>Evaluation</span>
-                {jobStatus?.evaluation && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-canvas text-success font-mono border border-divider">
-                    {jobStatus.evaluation.official_cases_passed}/{jobStatus.evaluation.official_cases_evaluated}
-                  </span>
-                )}
+                <EvaluationBadge evaluation={jobStatus?.evaluation} />
               </button>
 
               <button

@@ -136,9 +136,15 @@ class GraphNodes:
             }
 
         try:
+            # Generation-only production jobs must not pay for an extra Gemini call
+            # to synthesize tests that the server is not allowed to execute.
+            # Injected test doubles without settings retain the historical count.
+            execution_enabled = (
+                self.deps.settings is None or self.deps.settings.enable_code_execution
+            )
             test_generation = self.deps.generate_tests_fn(
                 problem,
-                count=8,
+                count=8 if execution_enabled else 0,
                 settings=self.deps.settings,
             )
             warnings = list(test_generation.notes)

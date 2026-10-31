@@ -10,9 +10,16 @@ export default defineConfig({
     react(),
   ],
   resolve: {
-    alias: {
-      '@': path.resolve(import.meta.dirname || '', './src'),
-    },
+    alias: [
+      {
+        find: '@',
+        replacement: path.resolve(import.meta.dirname || '', './src'),
+      },
+      {
+        find: /.*\/dompurify\/dompurify\.js$/,
+        replacement: path.resolve(import.meta.dirname || '', 'node_modules/dompurify/dist/purify.es.mjs'),
+      },
+    ],
   },
   server: {
     port: 5173,

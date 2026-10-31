@@ -180,3 +180,22 @@ def test_generate_test_cases_retries_on_llm_failure(two_sum_problem: LeetCodePro
 
         assert result.ai_generated_count == 1
         assert mock_runnable.invoke.call_count == 2
+
+
+def test_generate_test_cases_zero_count_does_not_call_gemini(
+    two_sum_problem: LeetCodeProblem,
+) -> None:
+    """Generated solutions can be returned without extra test-generation API calls."""
+    with patch("app.agents.test_generator.get_gemini_client") as mock_get_client:
+        result = generate_test_cases(
+            two_sum_problem,
+            count=0,
+            settings=Settings(_env_file=None),
+        )
+
+    mock_get_client.assert_not_called()
+    assert result.official_count == 2
+    assert result.ai_generated_count == 0
+    assert result.total_cases == 2
+    assert result.harness_contract.problem_id == 1
+    assert all(tc.source == "official_example" for tc in result.test_cases)
