@@ -6,33 +6,73 @@ export interface UseSolveEventsOptions {
   onEvent?: (event: StageEvent) => void
   onJobFinished?: () => void
   enabled?: boolean
+  terminalStatus?: string | null
 }
 
 export function useSolveEvents(
   jobId: string | null | undefined,
   options: UseSolveEventsOptions = {}
 ) {
-  const { onEvent, onJobFinished, enabled = true } = options
+  const { enabled = true, terminalStatus } = options
   const [events, setEvents] = useState<StageEvent[]>([])
   const [isConnected, setIsConnected] = useState<boolean>(false)
-  const [isCompleted, setIsCompleted] = useState<boolean>(false)
-  const [error, setError] = useState<string | null>(null)
+  const [sseCompleted, setSseCompleted] = useState<boolean>(false)
+  const [connectionWarning, setConnectionWarning] = useState<string | null>(null)
+
+  // Keep stable callback refs to avoid recreating EventSource on parent rerenders
+  const onEventRef = useRef(options.onEvent)
+  const onJobFinishedRef = useRef(options.onJobFinished)
+
+  useEffect(() => {
+    onEventRef.current = options.onEvent
+    onJobFinishedRef.current = options.onJobFinished
+  })
 
   // Deduplication set using composite key
   const seenEventKeysRef = useRef<Set<string>>(new Set())
   const eventSourceRef = useRef<EventSource | null>(null)
   const terminalTriggeredRef = useRef<boolean>(false)
 
+  const isTerminalStatus = Boolean(
+    terminalStatus &&
+      ['completed', 'failed', 'unsupported', 'inconclusive'].includes(terminalStatus)
+  )
+
+  const isCompleted = sseCompleted || isTerminalStatus
+
   const clearEvents = useCallback(() => {
     seenEventKeysRef.current.clear()
     setEvents([])
-    setIsCompleted(false)
+    setSseCompleted(false)
     terminalTriggeredRef.current = false
-    setError(null)
+    setConnectionWarning(null)
   }, [])
 
+  // Handle external terminal status (e.g., from polling updates or props)
   useEffect(() => {
-    if (!jobId || !enabled || isCompleted) {
+    if (isTerminalStatus) {
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close()
+        eventSourceRef.current = null
+      }
+      setIsConnected(false)
+      setConnectionWarning(null)
+      if (!terminalTriggeredRef.current) {
+        terminalTriggeredRef.current = true
+        onJobFinishedRef.current?.()
+      }
+    }
+  }, [isTerminalStatus])
+
+  useEffect(() => {
+    // Reset state for new jobId
+    seenEventKeysRef.current.clear()
+    terminalTriggeredRef.current = false
+    setEvents([])
+    setSseCompleted(false)
+    setConnectionWarning(null)
+
+    if (!jobId || !enabled || isTerminalStatus) {
       if (eventSourceRef.current) {
         eventSourceRef.current.close()
         eventSourceRef.current = null
@@ -47,7 +87,7 @@ export function useSolveEvents(
 
     es.onopen = () => {
       setIsConnected(true)
-      setError(null)
+      setConnectionWarning(null)
     }
 
     es.onmessage = (messageEvent) => {
@@ -70,18 +110,19 @@ export function useSolveEvents(
         seenEventKeysRef.current.add(dedupKey)
 
         setEvents((prev) => [...prev, parsedEvent])
-        onEvent?.(parsedEvent)
+        onEventRef.current?.(parsedEvent)
 
         // Check for terminal events
         if (
           parsedEvent.event === 'job_completed' ||
           parsedEvent.event === 'job_failed' ||
-          parsedEvent.stage === 'finalize_result' && parsedEvent.event === 'stage_completed'
+          (parsedEvent.stage === 'finalize_result' && parsedEvent.event === 'stage_completed')
         ) {
-          setIsCompleted(true)
+          setSseCompleted(true)
+          setConnectionWarning(null)
           if (!terminalTriggeredRef.current) {
             terminalTriggeredRef.current = true
-            onJobFinished?.()
+            onJobFinishedRef.current?.()
           }
           es.close()
           eventSourceRef.current = null
@@ -95,9 +136,11 @@ export function useSolveEvents(
     es.onerror = () => {
       // EventSource automatically retries unless closed
       setIsConnected(false)
-      // If we already finished, don't flag as error
-      if (!terminalTriggeredRef.current) {
-        setError('Real-time connection interrupted. Polling status in background...')
+      if (!terminalTriggeredRef.current && !isTerminalStatus) {
+        setConnectionWarning('Live updates interrupted; status polling continues')
+      } else {
+        es.close()
+        eventSourceRef.current = null
       }
     }
 
@@ -106,13 +149,14 @@ export function useSolveEvents(
       eventSourceRef.current = null
       setIsConnected(false)
     }
-  }, [jobId, enabled, isCompleted, onEvent, onJobFinished])
+  }, [jobId, enabled, isTerminalStatus])
 
   return {
     events,
     isConnected,
     isCompleted,
-    error,
+    error: connectionWarning,
+    connectionWarning,
     clearEvents,
   }
 }

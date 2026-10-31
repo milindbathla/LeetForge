@@ -210,7 +210,9 @@ class JobManager:
         job_id: str,
         poll_interval: float = 0.05,
         max_duration_seconds: float = 300.0,
-    ) -> AsyncGenerator[StageEvent, None]:
+        yield_heartbeats: bool = False,
+        heartbeat_interval: float = 15.0,
+    ) -> AsyncGenerator[StageEvent | None, None]:
         """Subscribe to Server-Sent Events for a job, streaming historical and real-time events.
 
         Args:
@@ -228,6 +230,7 @@ class JobManager:
         idx = 0
         loop = asyncio.get_running_loop()
         start_time = loop.time()
+        last_activity_time = start_time
 
         try:
             while True:
@@ -247,7 +250,12 @@ class JobManager:
                         idx += len(repo_events)
 
                 for evt in events_to_yield:
+                    last_activity_time = loop.time()
                     yield evt
+
+                if not events_to_yield and yield_heartbeats and (loop.time() - last_activity_time >= heartbeat_interval):
+                    last_activity_time = loop.time()
+                    yield None
 
                 if is_terminal and not events_to_yield:
                     break

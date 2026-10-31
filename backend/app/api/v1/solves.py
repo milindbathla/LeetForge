@@ -118,8 +118,15 @@ async def stream_solve_job_events(
         raise HTTPException(status_code=404, detail=f"Solve job '{job_id}' not found.")
 
     async def event_generator() -> AsyncGenerator[str, None]:
-        async for event in job_manager.subscribe_events(job_id):
-            yield f"data: {event.model_dump_json()}\n\n"
+        async for item in job_manager.subscribe_events(
+            job_id,
+            yield_heartbeats=True,
+            heartbeat_interval=15.0,
+        ):
+            if item is None:
+                yield ": heartbeat\n\n"
+            else:
+                yield f"data: {item.model_dump_json()}\n\n"
             # Yield control back to event loop
             await asyncio.sleep(0.01)
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchProblem } from '../api/problems'
@@ -71,16 +71,19 @@ export const ProblemPage: React.FC = () => {
     },
   })
 
+  const handleJobFinished = useCallback(() => {
+    refetchJobStatus()
+    setActiveRightTab('results')
+  }, [refetchJobStatus])
+
   // 3. Connect to SSE Events
   const {
     events,
-    error: sseError,
+    connectionWarning,
   } = useSolveEvents(activeJobId, {
     enabled: Boolean(activeJobId),
-    onJobFinished: () => {
-      refetchJobStatus()
-      setActiveRightTab('results')
-    },
+    terminalStatus: jobStatus?.status,
+    onJobFinished: handleJobFinished,
   })
 
   // 4. Mutation to create a solve job
@@ -466,7 +469,8 @@ export const ProblemPage: React.FC = () => {
                 events={events}
                 repairAttempts={jobStatus?.repair_attempts ?? 0}
                 repairHistory={jobStatus?.repair_history ?? []}
-                error={jobStatus?.error ?? sseError}
+                error={jobStatus?.error ?? null}
+                connectionWarning={connectionWarning}
                 errorCategory={jobStatus?.error_category ?? null}
                 failedStage={jobStatus?.failed_stage ?? null}
                 hasProblem={Boolean(jobStatus?.problem)}
