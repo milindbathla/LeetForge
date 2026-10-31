@@ -3,6 +3,13 @@
 from app.execution.comparator import compare_outputs
 from app.execution.compiler import compile_cpp_source, get_default_compiler
 from app.execution.evaluator import evaluate_problem_solutions
+from app.execution.judge0 import (
+    Judge0Client,
+    Judge0Error,
+    Judge0RateLimitError,
+    Judge0UnavailableError,
+    evaluate_with_judge0,
+)
 from app.execution.exceptions import (
     CompilationError,
     CompilationTimeoutError,

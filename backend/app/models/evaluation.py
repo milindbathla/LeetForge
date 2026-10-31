@@ -76,4 +76,8 @@ class EvaluationSummary(BaseModel):
         default_factory=list,
         description="Detailed evaluations for each test case.",
     )
+    execution_backend: str | None = Field(
+        default=None,
+        description="Execution backend used ('local', 'judge0', or None).",
+    )
     notes: list[str] = Field(default_factory=list, description="Observations, warnings, or unsupported flags.")

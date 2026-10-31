@@ -25,14 +25,15 @@ LeetForge follows a strict **backend-first** development strategy. The project r
 
 ### Backend
 * **Language:** Python 3.12+
-* **C++ Toolchain:** GCC/g++ (C++17 standard, `-O2`)
+* **C++ Toolchain (Local Dev):** GCC/g++ (C++17 standard, `-O2`)
+* **Execution Sandboxing (Production):** Judge0 CE / RapidAPI Judge0 Isolated Remote Sandbox
 * **Web Framework:** FastAPI (typed REST framework)
 * **ASGI Server:** Uvicorn (standard async runtime bound to `127.0.0.1`)
 * **LLM Application Layer:** LangChain (`langchain-core`, `langchain-google-genai`)
 * **Workflow Orchestration:** LangGraph (StateGraph nodes, conditional edges, self-repair loop)
-* **Model Provider:** Google Gemini (`gemini-3.8-flash`)
+* **Model Provider:** Google Gemini (`gemini-2.5-flash` / `gemini-1.5-flash`)
 * **Data Validation & Settings:** Pydantic v2 & Pydantic Settings
-* **Testing:** Pytest (200 automated tests)
+* **Testing:** Pytest (246 automated tests)
 
 ### Frontend
 * **Core:** React 19, TypeScript, Vite
@@ -41,7 +42,7 @@ LeetForge follows a strict **backend-first** development strategy. The project r
 * **Data Fetching:** TanStack Query v5 & Server-Sent Events (SSE) with deduplication
 * **Code Visualization:** Monaco Editor (`@monaco-editor/react`) in read-only C++ mode
 * **Icons:** Lucide React
-* **Testing:** Vitest & React Testing Library (14 automated tests)
+* **Testing:** Vitest & React Testing Library (49 automated tests)
 
 ---
 
@@ -181,8 +182,20 @@ cp .env.example .env
 | `GEMINI_MODEL` | Gemini model identifier | `gemini-2.5-flash` | No |
 | `APP_ENV` | Application environment (`development`, `staging`, `production`) | `development` | No |
 | `LOG_LEVEL` | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) | `INFO` | No |
+| `ENABLE_CODE_EXECUTION` | Explicit security gate for local C++ compilation/execution | `false` | No |
+| `EXECUTION_BACKEND` | Active execution backend (`none`, `judge0`, or `local`) | `none` | No |
+| `JUDGE0_API_URL` | Base URL for Judge0 CE or RapidAPI endpoint | `None` | No |
+| `JUDGE0_API_KEY` | Optional API key / token for Judge0 / RapidAPI provider | `None` | No |
+| `JUDGE0_API_HOST` | Optional host header override (for RapidAPI endpoints) | `None` | No |
+| `JUDGE0_CPP_LANGUAGE_ID` | Judge0 language ID for C++17 (`54` for GCC 9.2, `105` for GCC 14) | `54` | No |
+| `JUDGE0_CPU_TIME_LIMIT` | Sandbox CPU time limit per test case (seconds) | `2.0` | No |
+| `JUDGE0_WALL_TIME_LIMIT` | Sandbox wall-clock time limit per test case (seconds) | `5.0` | No |
+| `JUDGE0_MEMORY_LIMIT_KB` | Sandbox RAM limit in KB (default: 256MB) | `256000` | No |
+| `JUDGE0_MAX_OUTPUT_BYTES` | Maximum stdout output bytes captured before truncation | `262144` | No |
+| `MAX_CONCURRENT_JOBS` | Maximum concurrent background solve pipelines | `2` | No |
+| `MAX_REPAIR_BUDGET` | Maximum reflection repair loop iterations | `3` | No |
 
-> **Security Note:** Never commit `.env` or files containing actual API keys to version control. Keys are protected in code using Pydantic's `SecretStr` and masked in logs/string representations.
+> **Security Note:** Never commit `.env` or files containing actual API keys to version control. Keys are protected in code using Pydantic's `SecretStr` and masked in logs/string representations. All Judge0 credentials and execution settings are backend-only and never exposed to the frontend.
 
 ---
 
@@ -687,11 +700,91 @@ npm install
 # 3. Run development server (proxies /api to http://127.0.0.1:8000)
 npm run dev
 
-# 4. Run automated tests (14 tests)
+# 4. Run automated tests (49 tests)
 npm test
 
 # 5. Build production bundle
 npm run build
+```
+
+---
+
+## Production Execution & Isolated Sandboxing (Judge0 Integration)
+
+LeetForge provides production-grade, secure C++17 evaluation by decoupling solution generation from code execution and integrating an external, isolated Judge0 execution backend.
+
+### Execution Backend Modes
+
+| Backend Mode (`EXECUTION_BACKEND`) | Description | Suitable Environment | Local Execution Flag (`ENABLE_CODE_EXECUTION`) |
+|---|---|---|:---:|
+| `none` (default) | Pure AI generation mode. Solutions are generated and presented; execution is skipped and reported as `NOT_PERFORMED`. | Public deployments without sandbox | `false` |
+| `judge0` | Remote isolated sandbox mode. Compiles and executes C++17 harnesses inside an external Judge0 instance. Official examples, differential agreement, and compilation diagnostics report real results. | Production (Render, AWS, GCP, etc.) | `false` (enforced) |
+| `local` | Host subprocess execution using local `g++`. Only permitted in trusted developer environments. | Local development only | `true` (required) |
+
+### Why Subprocess Execution Is Disabled in Production
+
+Raw subprocess compilation and execution (`g++`, `exec`) on public shared infrastructure (such as Render Web Services) is an unsafe security vector:
+- Malicious or LLM-hallucinated C++ code could attempt filesystem tampering, process enumeration, network probes, or resource exhaustion (fork bombs / memory exhaustion).
+- Setting `ENABLE_CODE_EXECUTION=false` in Render environment variables guarantees the host process will never spawn raw compiler or binary subprocesses.
+- When `EXECUTION_BACKEND=judge0`, all C++ compilation and execution occurs inside the remote, sandboxed Judge0 worker environment with strict kernel-level sandboxing (cgroups, namespaces, rlimits).
+
+### Judge0 Evaluation Pipeline
+
+1. **Harness Generation:** The backend synthesizes a deterministic C++17 test harness embedding the candidate class, STL serialization helpers, and typed input/output runners.
+2. **Compilation Phase:** The harness is submitted to Judge0. If compilation fails, detailed compiler diagnostics are captured and mapped directly to the candidate's report, and subsequent execution is halted.
+3. **Official Example Verification:** Official examples extracted from LeetCode problem descriptions are executed. Outputs are parsed and verified using exact matching, order-insensitive multiset comparison, or relative/absolute floating-point tolerances ($10^{-5}$).
+4. **Differential Stress Testing:** When execution is enabled, the LangGraph test synthesis agent generates 8 bounded AI stress test cases. The baseline (brute-force) and optimized candidates are executed against these cases, comparing their outputs differentially.
+5. **Verdict Prioritization:** Execution verdicts follow a strict severity hierarchy:
+   $$\text{TIMEOUT} \longrightarrow \text{RUNTIME\_ERROR} \longrightarrow \text{OFFICIAL\_EXAMPLE\_FAILED} \longrightarrow \text{DIFFERENTIAL\_MISMATCH} \longrightarrow \text{OFFICIAL\_EXAMPLES\_PASSED}$$
+6. **Provenance & Truth in Labeling:** AI-generated stress test cases are explicitly labeled with `PROVENANCE: AI_SYNTHETIC` to disclose that they lack authoritative reference answers.
+
+### Configuring Judge0 for Production (Render)
+
+To enable live C++ evaluation on Render, set the following environment variables in the Render Dashboard (**Environment** tab of your Web Service):
+
+```bash
+# 1. Keep local subprocess execution strictly disabled
+ENABLE_CODE_EXECUTION=false
+
+# 2. Select Judge0 as the active execution backend
+EXECUTION_BACKEND=judge0
+
+# 3. Provider Configuration (RapidAPI Judge0 CE example)
+JUDGE0_API_URL=https://judge0-ce.p.rapidapi.com
+JUDGE0_API_KEY=your_rapidapi_key_here
+JUDGE0_API_HOST=judge0-ce.p.rapidapi.com
+
+# 4. Compiler & Sandbox Limits
+JUDGE0_CPP_LANGUAGE_ID=54
+JUDGE0_CPU_TIME_LIMIT=2.0
+JUDGE0_WALL_TIME_LIMIT=5.0
+JUDGE0_MEMORY_LIMIT_KB=256000
+JUDGE0_MAX_OUTPUT_BYTES=262144
+JUDGE0_SUBMISSION_TIMEOUT=30.0
+JUDGE0_MAX_CONCURRENT_SUBMISSIONS=4
+```
+
+### Self-Hosted Judge0 CE Setup (Alternative)
+
+If using a self-hosted Judge0 CE instance via Docker:
+
+```bash
+# Clone Judge0 repository
+git clone https://github.com/judge0/judge0.git
+cd judge0
+
+# Start Judge0 CE with Docker Compose
+docker compose up -d db redis
+sleep 10
+docker compose up -d
+```
+
+Then configure LeetForge:
+```bash
+EXECUTION_BACKEND=judge0
+JUDGE0_API_URL=http://<your-server-ip>:2358
+# JUDGE0_API_KEY is not required for standard open self-hosted instances
+ENABLE_CODE_EXECUTION=false
 ```
 
 

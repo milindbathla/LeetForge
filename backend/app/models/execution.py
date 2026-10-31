@@ -3,7 +3,7 @@
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 
 class CompilationResult(BaseModel):
@@ -66,3 +66,15 @@ class CandidateExecutionReport(BaseModel):
         ...,
         description="Overall candidate run status (e.g. 'compiled_and_executed', 'compilation_failed').",
     )
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def compiled(self) -> bool:
+        """Whether the candidate compiled successfully."""
+        return self.compilation.success
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def compiler_output(self) -> str | None:
+        """Diagnostic compiler output or error message if available."""
+        return self.compilation.stderr or self.compilation.stdout or self.compilation.error_message or None

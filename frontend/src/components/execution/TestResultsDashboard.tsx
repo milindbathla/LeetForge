@@ -49,8 +49,11 @@ export const TestResultsDashboard: React.FC<TestResultsDashboardProps> = ({
   }
 
   const isExecutionDisabled = evaluation.overall_verdict === 'not_performed'
+  const isUnsupported = evaluation.overall_verdict === 'unsupported'
+  const isRemoteSandbox = evaluation.execution_backend === 'judge0'
   const allOfficialPassed =
     !isExecutionDisabled &&
+    !isUnsupported &&
     evaluation.official_cases_evaluated > 0 &&
     evaluation.official_cases_passed === evaluation.official_cases_evaluated
 
@@ -65,12 +68,20 @@ export const TestResultsDashboard: React.FC<TestResultsDashboardProps> = ({
           {evaluation.confidence_assessment ||
             'Local C++ code execution is disabled on the server (ENABLE_CODE_EXECUTION=false). AI solutions were generated using Gemini, but compilation and automated test case verification were skipped.'}
         </Alert>
+      ) : isUnsupported ? (
+        <Alert
+          variant="warning"
+          title="Problem Signature Unsupported for Execution"
+        >
+          {evaluation.confidence_assessment ||
+            'This problem signature or data structure is not currently supported for automated harness execution.'}
+        </Alert>
       ) : allOfficialPassed ? (
         <Alert
           variant="success"
-          title="Official Example Verification Passed"
+          title={isRemoteSandbox ? 'Official Example Verification Passed (Judge0 Isolated Sandbox)' : 'Official Example Verification Passed'}
         >
-          Passed all {evaluation.official_cases_passed} available official LeetCode examples. Correctness on unseen inputs or extreme edge constraints is not guaranteed.
+          Passed all {evaluation.official_cases_passed} available official LeetCode examples{isRemoteSandbox ? ' in the Judge0 isolated sandbox' : ''}. Correctness on unseen inputs or extreme edge constraints is not guaranteed.
         </Alert>
       ) : evaluation.compilation_errors > 0 ? (
         <Alert
@@ -96,10 +107,10 @@ export const TestResultsDashboard: React.FC<TestResultsDashboardProps> = ({
             Official Examples
           </span>
           <div className="text-lg font-bold font-mono text-text mt-1">
-            {isExecutionDisabled ? 'Skipped' : `${evaluation.official_cases_passed} / ${evaluation.official_cases_evaluated}`}
+            {isExecutionDisabled ? 'Skipped' : isUnsupported ? 'Unsupported' : `${evaluation.official_cases_passed} / ${evaluation.official_cases_evaluated}`}
           </div>
           <span className="text-[10px] text-subtle">
-            {isExecutionDisabled ? 'Execution disabled' : 'Ground truth passed'}
+            {isExecutionDisabled ? 'Execution disabled' : isUnsupported ? 'Signature unsupported' : 'Ground truth passed'}
           </span>
         </div>
 
@@ -109,11 +120,13 @@ export const TestResultsDashboard: React.FC<TestResultsDashboardProps> = ({
             Differential Checks
           </span>
           <div className="text-lg font-bold font-mono text-text mt-1">
-            {isExecutionDisabled ? 'Skipped' : evaluation.differential_agreements}
+            {isExecutionDisabled ? 'Skipped' : isUnsupported ? 'Unsupported' : evaluation.differential_agreements}
           </div>
           <span className="text-[10px] text-subtle">
             {isExecutionDisabled
               ? 'Not evaluated'
+              : isUnsupported
+              ? 'Harness unsupported'
               : `${evaluation.differential_mismatches} mismatch${evaluation.differential_mismatches !== 1 ? 'es' : ''}`}
           </span>
         </div>
@@ -124,11 +137,15 @@ export const TestResultsDashboard: React.FC<TestResultsDashboardProps> = ({
             Compilation
           </span>
           <div className="text-lg font-bold font-mono text-text mt-1">
-            {isExecutionDisabled ? 'Skipped' : evaluation.compilation_errors === 0 ? 'Passed' : 'Failed'}
+            {isExecutionDisabled ? 'Skipped' : isUnsupported ? 'Unsupported' : evaluation.compilation_errors === 0 ? 'Passed' : 'Failed'}
           </div>
           <span className="text-[10px] text-subtle">
             {isExecutionDisabled
               ? 'g++ not invoked'
+              : isUnsupported
+              ? 'Not compiled'
+              : isRemoteSandbox && evaluation.compilation_errors === 0
+              ? 'Judge0 C++17'
               : `${evaluation.compilation_errors} compiler error${evaluation.compilation_errors !== 1 ? 's' : ''}`}
           </span>
         </div>
@@ -139,11 +156,13 @@ export const TestResultsDashboard: React.FC<TestResultsDashboardProps> = ({
             Runtime / Timeouts
           </span>
           <div className="text-lg font-bold font-mono text-text mt-1">
-            {isExecutionDisabled ? '0' : evaluation.runtime_errors + evaluation.timeouts}
+            {isExecutionDisabled ? '0' : isUnsupported ? '—' : evaluation.runtime_errors + evaluation.timeouts}
           </div>
           <span className="text-[10px] text-subtle">
             {isExecutionDisabled
               ? '0 aborts, 0 timeouts'
+              : isUnsupported
+              ? 'Not executed'
               : `${evaluation.runtime_errors} aborts, ${evaluation.timeouts} timeouts`}
           </span>
         </div>
