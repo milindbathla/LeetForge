@@ -274,6 +274,41 @@ describe('Frontend UI Components', () => {
     expect(screen.getByText(/Local C\+\+ code execution is disabled on the server\./i)).toBeInTheDocument()
     expect(screen.getAllByText('Skipped').length).toBeGreaterThanOrEqual(3)
   })
+
+  it('renders neutral connection warning in WorkflowTimeline during SSE interruption without claiming execution error', () => {
+    render(
+      <WorkflowTimeline
+        currentStage="generate_solutions"
+        status="running"
+        events={[]}
+        repairAttempts={0}
+        repairHistory={[]}
+        error={null}
+        connectionWarning="Live updates interrupted; status polling continues"
+      />
+    )
+
+    expect(screen.getByText('Live updates interrupted; status polling continues')).toBeInTheDocument()
+    expect(screen.queryByText(/Execution error/i)).not.toBeInTheDocument()
+  })
+
+  it('prioritizes execution error banner over connection warning if job fails', () => {
+    render(
+      <WorkflowTimeline
+        currentStage="finalize_result"
+        status="failed"
+        events={[]}
+        repairAttempts={0}
+        repairHistory={[]}
+        error="Backend workflow terminated unexpectedly"
+        connectionWarning="Live updates interrupted; status polling continues"
+      />
+    )
+
+    expect(screen.getByText('Execution error')).toBeInTheDocument()
+    expect(screen.getByText('Backend workflow terminated unexpectedly')).toBeInTheDocument()
+    expect(screen.queryByText('Live updates interrupted; status polling continues')).not.toBeInTheDocument()
+  })
 })
 
 

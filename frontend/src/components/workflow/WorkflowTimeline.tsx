@@ -17,6 +17,7 @@ export interface WorkflowTimelineProps {
   hasSolutions?: boolean
   hasTests?: boolean
   hasEvaluation?: boolean
+  connectionWarning?: string | null
 }
 
 interface StageDefinition {
@@ -46,6 +47,7 @@ export const WorkflowTimeline: React.FC<WorkflowTimelineProps> = React.memo(({
   hasSolutions = false,
   hasTests = false,
   hasEvaluation = false,
+  connectionWarning = null,
 }) => {
   // Memoize stage states derived from events and flags
   const stageStates = React.useMemo(() => {
@@ -184,6 +186,13 @@ export const WorkflowTimeline: React.FC<WorkflowTimelineProps> = React.memo(({
               <p className="text-text font-sans text-xs leading-relaxed">{error}</p>
             </div>
           </div>
+        </div>
+      )}
+
+      {connectionWarning && !error && status === 'running' && (
+        <div className="p-3 bg-attention/8 border border-attention/30 rounded-lg text-xs text-text flex items-center gap-2">
+          <RefreshCw className="w-3.5 h-3.5 text-attention animate-spin shrink-0" />
+          <span className="font-medium text-attention">{connectionWarning}</span>
         </div>
       )}
 

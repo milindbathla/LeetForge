@@ -1,5 +1,6 @@
 """Tests for /api/v1/solves endpoints (security, validation, concurrency, and SSE streaming)."""
 
+import asyncio
 import json
 from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
@@ -272,6 +273,33 @@ def test_stream_solve_job_events_failure_terminal_delivery() -> None:
     parsed = json.loads(lines[0].removeprefix("data: "))
     assert parsed["event"] == "job_failed"
     assert parsed["data"]["error"] == "Upstream connection error"
+
+
+def test_stream_solve_job_events_heartbeats_on_idle() -> None:
+    """Verify SSE comments are emitted when a running job experiences idle periods without polluting history."""
+    manager = get_job_manager()
+    record = JobRecord(job_id="test-job-uuid-heartbeat", problem_id=1, max_repairs=3)
+    record.status = "running"
+    record.current_stage = "generate_solutions"
+    manager._jobs[record.job_id] = record
+
+    async def _test():
+        heartbeats = []
+        async for item in manager.subscribe_events(
+            record.job_id,
+            poll_interval=0.01,
+            yield_heartbeats=True,
+            heartbeat_interval=0.05,
+            max_duration_seconds=0.15,
+        ):
+            if item is None:
+                heartbeats.append(": heartbeat\n\n")
+
+        assert len(heartbeats) >= 1
+        # Event history must not be polluted with heartbeats
+        assert len(record.events) == 0
+
+    asyncio.run(_test())
 
 
 def test_zero_repairs_disables_reflection_loop() -> None:
