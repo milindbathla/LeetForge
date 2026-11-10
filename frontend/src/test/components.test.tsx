@@ -309,6 +309,64 @@ describe('Frontend UI Components', () => {
     expect(screen.getByText('Backend workflow terminated unexpectedly')).toBeInTheDocument()
     expect(screen.queryByText('Live updates interrupted; status polling continues')).not.toBeInTheDocument()
   })
+
+  it('displays Judge0 isolated sandbox notice when evaluated via remote sandbox', () => {
+    const judge0Evaluation: EvaluationSummary = {
+      problem_id: 1,
+      total_test_cases: 3,
+      official_cases_evaluated: 3,
+      official_cases_passed: 3,
+      ai_cases_evaluated: 0,
+      differential_cases_compared: 3,
+      differential_agreements: 3,
+      differential_mismatches: 0,
+      compilation_errors: 0,
+      runtime_errors: 0,
+      timeouts: 0,
+      overall_verdict: 'official_examples_passed',
+      confidence_assessment: 'Passed 3/3 official examples in Judge0 sandbox.',
+      execution_backend: 'judge0',
+      baseline_report: null,
+      optimized_report: null,
+      case_evaluations: [],
+      notes: [],
+    }
+
+    render(<TestResultsDashboard evaluation={judge0Evaluation} />)
+
+    expect(screen.getByText(/Official Example Verification Passed \(Judge0 Isolated Sandbox\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Judge0 C\+\+17/i)).toBeInTheDocument()
+    expect(screen.getByText('3 / 3')).toBeInTheDocument()
+  })
+
+  it('displays unsupported signature notice when overall_verdict is unsupported', () => {
+    const unsupportedEvaluation: EvaluationSummary = {
+      problem_id: 206,
+      total_test_cases: 3,
+      official_cases_evaluated: 0,
+      official_cases_passed: 0,
+      ai_cases_evaluated: 0,
+      differential_cases_compared: 0,
+      differential_agreements: 0,
+      differential_mismatches: 0,
+      compilation_errors: 0,
+      runtime_errors: 0,
+      timeouts: 0,
+      overall_verdict: 'unsupported',
+      confidence_assessment: 'ListNode* return type is outside supported execution MVP subset.',
+      execution_backend: 'judge0',
+      baseline_report: null,
+      optimized_report: null,
+      case_evaluations: [],
+      notes: ['Custom pointer structures unsupported.'],
+    }
+
+    render(<TestResultsDashboard evaluation={unsupportedEvaluation} />)
+
+    expect(screen.getByText(/Problem Signature Unsupported for Execution/i)).toBeInTheDocument()
+    expect(screen.getByText(/ListNode\* return type is outside supported execution MVP subset\./i)).toBeInTheDocument()
+    expect(screen.getAllByText('Unsupported').length).toBeGreaterThanOrEqual(3)
+  })
 })
 
 

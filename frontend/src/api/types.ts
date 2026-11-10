@@ -149,6 +149,7 @@ export interface EvaluationSummary {
   baseline_report: CandidateExecutionReport | null
   optimized_report: CandidateExecutionReport | null
   case_evaluations: TestCaseEvaluation[]
+  execution_backend?: 'local' | 'judge0' | 'none' | string | null
   notes: string[]
 }
 
